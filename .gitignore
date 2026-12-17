@@ -1,0 +1,16 @@
+# Kết quả eval (lớn, sinh lại được)
+eval/runs/*
+!eval/runs/.gitkeep
+
+# Bí mật
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Đóng gói
+*.zip
