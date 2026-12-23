@@ -9,16 +9,16 @@ Bảng mã lỗi E1–E9 nằm ở mục 2.1 của [docs/ke-hoach-thi-dau.md](..
 
 ## Các bước
 
-1. **Chọn run**: run người dùng chỉ định, mặc định là run `dev` mới nhất trong `eval/runs/`.
+1. **Chọn run**: run người dùng chỉ định, mặc định là run `dev` mới nhất trong `jobs/`.
 
-2. **Gán mã cho từng task fail**: đọc `task.md`, trajectory, output của checker. Tìm **bước sai đầu tiên** – nơi agent rẽ sai, không phải nơi triệu chứng lộ ra. Gán đúng một mã chính:
+2. **Gán mã cho từng task fail**: đọc `instruction.md` của task, rồi `agent/trajectory.json` và output của checker trong `verifier/` của lượt đó ở `jobs/<run-id>/`. Tìm **bước sai đầu tiên** – nơi agent rẽ sai, không phải nơi triệu chứng lộ ra. Gán đúng một mã chính:
    - Một mã E1–E9 phù hợp; hoặc
    - `CHECKER` nếu agent đúng mà checker chấm sai (chỉ với `tu-viet`, `bien-the`); hoặc
    - Mã mới `E10+`: thêm vào bảng trong kế hoạch trước, rồi dùng.
 
    Mỗi task kèm bằng chứng: số bước và trích nguyên văn ngắn từ trajectory.
 
-3. **Viết `phan-tich.md`** trong thư mục run:
+3. **Viết `phan-tich.md`** trong `eval/runs/<run-id>/`:
 
    | Task | Mã | Bước sai đầu tiên | Bằng chứng |
    |---|---|---|---|

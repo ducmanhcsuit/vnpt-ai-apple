@@ -11,7 +11,7 @@ description: Chạy eval harness trên một tập task, tóm tắt kết quả,
 
 2. **Chạy** bằng lệnh Eval ở mục "Lệnh" của `CLAUDE.md`, với run ID `<YYYYMMDD-HHMM>-<tap>-<ghi-chu>`. Mục đó còn trống thì dừng và báo người dùng. Chạy nền khi tập lớn.
 
-3. **Viết `summary.md`** trong thư mục run:
+3. **Viết `summary.md`** trong `eval/runs/<run-id>/`, lấy số liệu từ `jobs/<run-id>/` (thư mục này để nguyên, không ghi thêm gì):
    - Đúng / tổng và %, tổng và theo nhóm task.
    - 3/3 nếu lặp 3 lần, kèm danh sách task dao động (đúng 1–2/3).
    - Token trung bình mỗi task đúng, thời gian trung bình, số timeout, số lỗi API.

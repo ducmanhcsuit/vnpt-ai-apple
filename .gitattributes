@@ -1,0 +1,7 @@
+# Script chạy trong Linux/WSL: luôn giữ LF.
+*.sh text eol=lf
+
+# Task phải giữ nguyên từng byte: track2 đối chiếu checksum trước khi chạy,
+# còn git trên Windows (core.autocrlf=true) đổi LF thành CRLF khi checkout.
+tasks/** -text
+eval/tasks/** -text

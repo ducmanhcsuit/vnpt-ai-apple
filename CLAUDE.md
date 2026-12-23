@@ -13,24 +13,24 @@ Xây một **harness** (agent tổng quát) giải task tiếng Việt trong mô
 
 ## Bản đồ thư mục
 
-| Đường dẫn | Chứa gì | Nộp cho BTC? |
-|---|---|---|
-| `harness/agent/` | Vòng lặp agent, task analyzer, verifier, budget manager | Có |
-| `harness/models/` | `ModelClient`, router 3 model | Có |
-| `harness/tools/` | Shell/Python, file/PDF/Excel/Word/ảnh, browser, GUI | Có |
-| `docker/` | Dockerfile, script đóng gói | Có |
-| `tests/` | Unit test cho harness và tool | Có |
-| `eval/runner/` | Code chạy eval song song, log JSONL, đếm token | Không |
-| `eval/tasks/` | Task: `public/` (100 task BTC + `split.json`), `tu-viet/`, `bien-the/` | Không |
-| `eval/runs/<run-id>/` | Kết quả mỗi lần chạy (không commit) | Không |
-| `docs/` | Kế hoạch, bảng việc, bảng điểm, quyết định, luật chơi | Một phần |
+Gốc repo cũng là gốc kit BTC (bản `public-100`): mọi lệnh `track2` chạy từ đây. File của BTC giữ nguyên từng byte: `track2` đối chiếu checksum, lượt chạy trên task bị sửa sẽ 0 điểm. Lỡ sửa thì chép lại từ kit gốc `docs/vnptai-track2-kit-public-100.zip`.
 
-Cấu trúc code sẽ chỉnh theo yêu cầu ZIP của BTC sau 22/12; khi đó sửa bảng này.
+| Đường dẫn | Chứa gì | Của ai |
+|---|---|---|
+| `track2.json`, `RELEASE`, `CHECKSUMS.json`, `IMAGES.txt`, `pyproject.toml`, `track2/`, `README.md` | Cấu hình chuẩn, lệnh `track2`, hướng dẫn kit | BTC, không sửa |
+| `tasks/public/`, `tasks/examples/` | 100 task public (không có bộ chấm); 6 task ví dụ có bộ chấm và lời giải mẫu | BTC, không sửa |
+| `harness/` | Harness, lớp vào là `harness.agent:VnptAgent`. `agent.py`: vòng lặp và công cụ; `llm.py`: gọi model, điều nhịp; `history.py`: lược hội thoại; `prompts.py`: prompt; `gui_helper.py`: thao tác màn hình; `report.py`: tóm tắt job | Đội |
+| `tests/` | Test offline cho harness | Đội |
+| `eval/` | Script đánh giá: `check_gui.py`, `timing.py`, `show_steps.py`, `rerun_gui.sh` | Đội |
+| `eval/tasks/` | Task của đội, theo định dạng kit BTC: `tu-viet/`, `bien-the/` | Đội |
+| `eval/runs/<run-id>/` | Ghi chú của đội về mỗi run (không commit) | Đội |
+| `jobs/<run-id>/` | Kết quả thô do `track2` ghi (không commit) | Không sửa sau khi chạy |
+| `docs/` | Kế hoạch, bảng việc, bảng điểm, quyết định, luật chơi, tiến độ; tài liệu API và kit gốc của BTC | Đội |
 
 ## Thuật ngữ
 
-- **Tập task**: `dev` = 70 task public dùng để sửa; `holdout` = 30 task public giữ kín (danh sách trong `eval/tasks/public/split.json`); `tu-viet` = task đội tự viết; `bien-the` = biến thể của task public để kiểm tra tổng quát hoá.
-- **Run**: một lần chạy eval, thư mục `eval/runs/<YYYYMMDD-HHMM>-<tap>-<ghi-chu>/`, gồm `results.jsonl`, trajectory, `summary.md`, và `phan-tich.md` nếu đã phân tích.
+- **Tập task**: `dev` = 70 task public dùng để sửa; `holdout` = 30 task public giữ kín (danh sách trong `eval/split.json`); `tu-viet` = task đội tự viết; `bien-the` = biến thể của task public để kiểm tra tổng quát hoá.
+- **Run**: một lần chạy eval, run ID `<YYYYMMDD-HHMM>-<tap>-<ghi-chu>`. Kết quả thô ở `jobs/<run-id>/`, mỗi lượt có `result.json`, `agent/trajectory.json`, `verifier/`. Ghi chú của đội ở `eval/runs/<run-id>/`: `summary.md`, và `phan-tich.md` nếu đã phân tích. Không ghi gì vào `jobs/`, vì thể lệ cấm sửa thư mục job sau khi chạy.
 - **3/3**: task đúng cả 3 lần chạy lặp — thước đo Stability.
 - **Mã lỗi**: E1–E9 theo bảng trong kế hoạch; mã mới thì thêm vào bảng đó trước khi dùng.
 
@@ -53,18 +53,22 @@ Vòng lặp chính (giai đoạn 2): `chay-eval` → `phan-tich-loi` → `sua-lo
 |---|---|
 | [docs/bang-viec.md](docs/bang-viec.md) | Nhận việc, xong việc, đổi kế hoạch trong ngày |
 | [docs/bang-diem.md](docs/bang-diem.md) | Sau mỗi run và mỗi lượt nộp |
+| [docs/tien-do.md](docs/tien-do.md) | Đổi bản harness, hoặc dừng giữa chừng và cần bàn giao việc dở |
 | [docs/quyet-dinh.md](docs/quyet-dinh.md) | Chốt một lựa chọn thiết kế, hoặc thử một hướng mà thất bại |
 | [docs/luat-choi-ky-thuat.md](docs/luat-choi-ky-thuat.md) | Có thông tin chính thức từ BTC; xoá dần các mục [GIẢ ĐỊNH] |
 
 ## Lệnh
 
-Điền khi có code; mỗi lệnh một dòng, skill sẽ đọc từ đây.
+Mỗi lệnh một dòng, skill đọc từ đây. Chạy trong Linux hoặc WSL (Ubuntu 24.04), đứng ở gốc repo, Docker đang bật, key nằm trong `.env.team`.
 
-- Cài đặt: _(chưa có)_
-- Test: _(chưa có)_
-- Eval: _(chưa có)_ — cần hỗ trợ chọn tập, số lần lặp, số luồng song song
-- Build image: _(chưa có)_
-- CLI BTC (`btc`): _(chưa có, sau 22/12)_
+- Cài đặt trên Linux: `python3 -m venv .venv && .venv/bin/pip install .`
+- Cài đặt trong WSL: `python3 -m venv ~/.venvs/track2 && ln -s ~/.venvs/track2 .venv && .venv/bin/pip install .` (venv phải nằm trong ổ Linux, vì WSL đọc file nhỏ trên ổ C chậm hơn vài trăm lần)
+- Kiểm máy: `.venv/bin/track2 doctor`
+- Test: `.venv/bin/python tests/test_harness.py` (offline, không cần key hay Docker)
+- Eval: `.venv/bin/track2 run -p <task hoặc thư mục task> --agent-import-path harness.agent:VnptAgent --job-name <run-id> -n <số lượt song song> -k <số lần lặp>`; chọn task bằng `-i '*<tên task>'`
+- Xem một run: `.venv/bin/python -m harness.report jobs/<run-id>`; từng bước: `.venv/bin/python eval/show_steps.py jobs/<run-id> <đầu tên task>`; thời gian: `.venv/bin/python eval/timing.py jobs/<run-id>`
+- Batch chính thức (đủ 100 task public): `.venv/bin/track2 batch run --batch-id <mã> --agent-import-path harness.agent:VnptAgent -n 2`; bị đứt thì `.venv/bin/track2 batch resume <mã>`
+- Đóng gói: `.venv/bin/track2 submit pack <mã>` tạo `batch_<mã>.zip` để người dùng tải lên cổng nộp bài
 
 ## Quy ước
 

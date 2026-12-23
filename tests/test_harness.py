@@ -1,0 +1,261 @@
+"""Test offline: không cần key, mạng hay Docker. Chạy: python tests/test_harness.py"""
+import asyncio, base64, json, os, subprocess, sys, tempfile, time
+from pathlib import Path
+from types import SimpleNamespace as NS
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import httpx, openai
+from harbor.environments.base import ExecResult
+from harbor.models.agent.context import AgentContext
+from harbor.models.trajectories.trajectory import Trajectory
+from harness import agent, gui_helper, history, llm
+
+SLEEP = asyncio.sleep
+os.environ["VNPTAI_MODELS"] = "x/v-swift,x/v-flash,x/v-pro"
+REQ = httpx.Request("POST", "http://x")
+
+
+def err(cls, code, text="e"):
+    return cls(text, response=httpx.Response(code, request=REQ), body=None)
+
+
+def reply(content=None, *calls, p=100, think=None):
+    tc = [NS(id=f"c{i}", function=NS(name=n, arguments=a if isinstance(a, str) else json.dumps(a))) for i, (n, a) in enumerate(calls)]
+    return NS(id="chatcmpl-1", usage=NS(prompt_tokens=p, completion_tokens=5),
+              choices=[NS(finish_reason="stop", message=NS(content=content, tool_calls=tc or None, reasoning_content=think))])
+
+
+class Env:
+    def __init__(self): self.cmds = []
+    async def exec(self, command, **kw):
+        self.cmds.append(command)
+        if "boom" in command: raise RuntimeError("Command timed out")
+        return ExecResult(stdout="ket qua", stderr="", return_code=0)
+
+
+async def play(script, instruction="làm đi", pace=None, env=None):
+    d = Path(tempfile.mkdtemp()); seen = []
+    async def create(**kw):
+        seen.append(json.loads(json.dumps(kw["messages"])) and dict(kw, messages=json.loads(json.dumps(kw["messages"]))))
+        x = script.pop(0)
+        if isinstance(x, Exception): raise x
+        return x
+    a = agent.VnptAgent(logs_dir=d, model_name="openai/x")
+    orig, conn = llm.LLM.__init__, agent.VnptAgent.model_connection
+    agent.LLM = lambda b, k, m, log: llm.LLM(b, k, m, log, client=NS(chat=NS(completions=NS(create=create))), pace=pace or llm.Pace(sleep=lambda s: SLEEP(0)))
+    agent.VnptAgent.model_connection = property(lambda s: NS(resolved_base_url="http://x", api_key="KEY-BI-MAT"))
+    env, ctx = env or Env(), AgentContext()
+    try:
+        await a.run(instruction, env, ctx)
+    finally:
+        agent.VnptAgent.model_connection = conn
+        raw = (d / "trajectory.json").read_text()
+        Trajectory.model_validate_json(raw)         # đúng định dạng ATIF
+        assert "KEY-BI-MAT" not in raw
+    return env, ctx, seen, json.loads(raw)
+
+
+def paired(ms):
+    """Mỗi tool_call có đúng một tin nhắn tool trả lời."""
+    want = [c["id"] for m in ms for c in m.get("tool_calls") or []]
+    assert want == [m["tool_call_id"] for m in ms if m["role"] == "tool"]
+
+
+class Clock:
+    """Đồng hồ giả để thử điều nhịp mà không phải chờ thật."""
+    def __init__(self): self.t = 0.0
+    def __call__(self): return self.t
+    async def sleep(self, s): self.t += s; await SLEEP(0)
+
+
+async def simulate(rpm, minutes, workers, counts_rejected, fixed=False):
+    """Gateway giả với hạn mức rpm (cửa sổ trượt, hoặc khung 60 giây cố định nếu fixed). Trả về (số được nhận, số bị 429, số theo từng task)."""
+    clock, window, ok, bad, per = Clock(), [], 0, 0, [0] * workers
+    pace = llm.Pace(clock=clock, sleep=clock.sleep)
+    async def worker(i):
+        nonlocal ok, bad
+        while clock.t < minutes * 60:
+            stamp = await pace.slot(minutes * 60)
+            if stamp is None: return
+            window[:] = [x for x in window if (x // 60 == clock.t // 60 if fixed else clock.t - x < 60)]
+            if len(window) < rpm:
+                window.append(clock.t); ok += 1; per[i] += 1
+            else:
+                bad += 1; pace.rejected(stamp)
+                if counts_rejected: window.append(clock.t)
+            clock.t += 0.2; await SLEEP(0)
+    await asyncio.gather(*map(worker, range(workers)))
+    return ok, bad, per
+
+
+async def main():
+    for rpm, counts, fixed in ((9, False, True), (9, False, False), (9, True, False), (30, False, True), (120, False, False)):
+        ok, bad, per = await simulate(rpm, 20, 4, counts, fixed)
+        print(f"   điều nhịp: hạn mức {rpm}/phút ({'khung cố định' if fixed else 'cửa sổ trượt'}), 429 {'có' if counts else 'không'} tính vào hạn mức -> nhận {ok / 20:.1f}/phút, bị từ chối {bad / (ok + bad):.0%}, chia theo task {per}")
+        assert ok / 20 > rpm * 0.7 and bad / (ok + bad) < 0.15 and max(per) < 1.5 * min(per)
+    print("ok điều nhịp")
+    fin = ("finish", {"summary": "xong"})
+    env, ctx, seen, t = await play([reply("đọc", ("run_shell", {"command": "ls"})), reply(None, fin), reply(None, fin)])
+    assert len(seen) == 3 and "chấm khó tính" in seen[2]["messages"][-1]["content"], "finish lần đầu phải qua bước tự kiểm tra"
+    assert {"latency_s", "pace_wait_s", "timeouts"} <= set(t["steps"][2]["extra"])
+    assert t["steps"][2]["extra"]["response_id"] == "chatcmpl-1" and ctx.n_input_tokens == 300
+    assert seen[0]["model"] == "x/v-pro" and seen[0]["reasoning_effort"] == "medium"
+    for s in seen: paired(s["messages"])
+    print("ok vòng lặp và trajectory")
+
+    _, _, seen, _ = await play([reply(None, ("run_shell", '{"command": "ls')), reply("nói suông"), reply(None, ("run_shell", {"command": "boom"})),
+                                reply(None, ("la_lung", {})), reply(None, ("run_shell", {})), reply(None, fin), reply(None, fin)])
+    assert seen[2]["tool_choice"] == "required" and "timed out" in seen[3]["messages"][-1]["content"]
+    for s in seen: paired(s["messages"])
+    print("ok tham số hỏng, công cụ lỗi, không gọi công cụ")
+
+    sleep = asyncio.sleep
+    llm.asyncio = NS(sleep=lambda s: sleep(0), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock)
+    e = err(openai.InternalServerError, 500)
+    _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)])
+    assert [s["model"] for s in seen] == ["x/v-pro", "x/v-pro", "x/v-swift", "x/v-pro"], ("5xx hai lần thì đổi model", [s["model"] for s in seen])
+    clock = Clock(); e = err(openai.RateLimitError, 429)
+    _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)], pace=llm.Pace(clock=clock, sleep=clock.sleep))
+    assert {s["model"] for s in seen} == {"x/v-pro"} and clock.t > 4, "429 thì chờ, không đổi model"
+    _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "a"}), ("run_shell", {"command": "b"})),
+                                err(openai.BadRequestError, 400, "maximum context length"), reply(None, fin), reply(None, fin)])
+    for s in seen: paired(s["messages"])
+    print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
+
+    llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock)
+    keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
+    try:
+        await play([err(openai.InternalServerError, 500)] * 2000)
+        raise SystemExit("phải ném lỗi gateway")
+    except openai.InternalServerError:
+        m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, print)
+        assert m.patience(0, True) == m.patience(0, False) == 25 and m.patience(1, True) == 45
+        m.recent.extend([6] * 5); assert m.patience(0, True) == 15 and m.patience(0, False) == 20 and m.patience(1, True) == 45
+        m.recent.extend([3] * 12); assert m.patience(0, True) == 14
+        m.recent.extend([30] * 12); assert m.patience(0, True) == m.patience(0, False) == 25
+        print("ok gateway hỏng: lỗi nổi lên để track2 chạy lại")
+    finally:
+        agent.TIME_LIMIT = keep; llm.asyncio = asyncio
+
+    # nửa giờ hoặc sắp hết giờ mà /app/output còn trống thì nhắc ghi; đã ghi, hoặc đề không cần file, thì không nhắc
+    class Output(Env):
+        def __init__(self, out): super().__init__(); self.out = out
+        async def exec(self, command, **kw):
+            self.cmds.append(command)
+            if isinstance(self.out, Exception): raise self.out
+            return ExecResult(stdout=self.out, stderr="", return_code=0)
+    de, keep = "Ghi vào `/app/output/answer.json`", agent.TIME_LIMIT
+    async def reminders(limit, instruction, out):
+        agent.TIME_LIMIT = limit
+        try: _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ls"})), reply(None, fin), reply(None, fin)], instruction, env=Output(out))
+        finally: agent.TIME_LIMIT = keep
+        for s in seen: paired(s["messages"])
+        return [m["content"] for m in seen[-1]["messages"][2:] if m["role"] == "user"]
+    assert ["CHƯA có file" in m for m in await reminders(200.0, de, "")] == [True], "nhắc đúng một lần"
+    for out in ("/app/output/answer.json", RuntimeError("Command timed out")):
+        assert await reminders(200.0, de, out) == [], out
+    assert await reminders(200.0, "Duyệt đơn trên phần mềm", "") == [] and await reminders(500.0, de, "") == []
+    gap = await reminders(100.0, de, ""); assert len(gap) == 1 and "CHƯA có file" in gap[0] and "Còn khoảng" in gap[0], gap
+    du = await reminders(100.0, de, "/app/output/a"); assert len(du) == 1 and "CHƯA có file" not in du[0], du
+    print("ok nhắc ghi bản nháp")
+
+    img = {"type": "image_url", "image_url": {"url": "data:x"}}
+    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
+    for i in range(30):
+        ms += [{"role": "assistant", "content": "", "tool_calls": [{"id": f"c{i}", "function": {"name": "r", "arguments": json.dumps({"command": "x" * 3000})}}]},
+               {"role": "tool", "tool_call_id": f"c{i}", "content": [{"type": "text", "text": "y" * 2000}, img] if i % 2 else "z" * 9000}]
+    history.compact(ms, 90000, 40000); paired(ms)
+    assert sum(map(history.has_image, ms)) <= 2 and len(json.dumps(ms)) < 80000
+    for m in ms:
+        for c in m.get("tool_calls") or []: json.loads(c["function"]["arguments"])
+    history.emergency(ms); paired(ms); assert len(ms) <= 14 and ms[1]["content"] == "đề" and ms[3]["role"] == "assistant"
+    print("ok lược hội thoại")
+    # công cụ gui: mảng gửi dạng chuỗi, nhiều ảnh trong một kết quả, ghi chú còn lại sau khi ảnh bị xóa
+    assert agent.as_list('[{"type": "shot"}], "zoom": 1}') == [{"type": "shot"}] and agent.as_list([]) is None and agent.as_list("[1,2]") == [1, 2]
+    assert agent.as_list('[{"type": "click", "x": 411, y: 278}, {type: "type", "text": "a, ma: 5"}]') == [{"type": "click", "x": 411, "y": 278}, {"type": "type", "text": "a, ma: 5"}]
+    for bad in ("abc", 5):
+        try: agent.as_list(bad); raise SystemExit("phải báo lỗi")
+        except ValueError: pass
+    class GuiEnv(Env):
+        async def exec(self, command, **kw):
+            self.cmds.append(command)
+            im = {"mime": "image/png", "data": "QUJD", "label": "Hiện tại"}
+            return ExecResult(stdout="@@H@@" + json.dumps({"done": 1, "images": [im, im]}), stderr="", return_code=0)
+    xa = {"url": "http://gui.local:8000", "token_file": "/app/.gui_token"}
+    for de, want in (("gửi `POST http://gui.local:8000/v1/action`, token ở `/app/.gui_token`", xa),
+                     ("mở hộp thư trên Chromium ở màn hình desktop ảo (`http://gui.local:8000`, token nằm ở `/app/.gui_token`)", xa),
+                     ("Màn hình ảo đã chạy sẵn (`DISPLAY=:99`, 1280x800)", {"display": ":99"}),
+                     ("trang quản lý `http://shop.local:8080`, phiên ở `/app/.session`", None),
+                     ("màn hình đơn hàng tại `http://shop.local:8080/admin`", None)):
+        assert agent.detect_gui(de) == want, de
+    a = agent.VnptAgent(logs_dir=Path(tempfile.mkdtemp()), model_name="openai/x"); a.gui, a.instruction, a.deadline = {"display": ":99"}, "", time.monotonic() + 99
+    out = await a.dispatch(GuiEnv(), "gui", {"note": "n", "actions": '[{"type":"shot"}]'})
+    assert sum(p["type"] == "image_url" for p in out) == 2 and "1/1" in out[0]["text"]
+    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
+    for i in range(12):
+        ms += [{"role": "assistant", "content": "", "tool_calls": [{"id": f"g{i}", "function": {"name": "gui", "arguments": json.dumps({"note": f"PC-{i} 5 triệu"})}}]},
+               {"role": "tool", "tool_call_id": f"g{i}", "content": [dict(p) for p in out]}]
+    history.compact(ms, 20000, 40000); paired(ms)
+    kept = [sum(p.get("type") == "image_url" for p in m["content"]) for m in ms if history.has_image(m)]
+    assert sum(kept) == 12 and all(f"PC-{i} " in json.dumps(ms, ensure_ascii=False) for i in range(12)), kept
+    print("ok công cụ gui")
+
+    # ảnh bị lược thì điều đã đọc vẫn còn: suy luận ngay sau khi xem ảnh được giữ làm ghi chú nếu model không tự ghi
+    class ViewEnv(Env):
+        async def exec(self, command, **kw):
+            if "@@H@@" in command or agent.HELPER in command and "test -s" in command:
+                return ExecResult(stdout="@@H@@" + json.dumps({"done": 0, "images": [{"mime": "image/png", "data": "QUJD", "label": "a"}]}), stderr="", return_code=0)
+            return ExecResult(stdout="ket qua", stderr="", return_code=0)
+    xem = ("view_image", {"path": "/a.png"})
+    _, _, seen, _ = await play([reply(None, xem, think="chưa xem gì"), reply(None, *[xem] * 13, think="ngưỡng là 37 triệu"), reply("Tôi ghi: hạn mức áp dụng là 52 triệu đồng cho nhóm B", xem, think="suy luận thừa"),
+                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, fin, think="sau lệnh shell"), reply(None, fin)], env=ViewEnv())
+    ms = seen[-1]["messages"]; nói = [m["content"] for m in ms if m["role"] == "assistant"]; paired(ms)
+    assert history.ELIDED in json.dumps(ms, ensure_ascii=False), "ảnh đầu phải bị lược"
+    assert nói[0] == "" and "ngưỡng là 37 triệu" in nói[1] and nói[2].startswith("Tôi ghi") and "suy luận thừa" not in nói[2], nói
+    assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    print("ok giữ ghi chú đọc ảnh")
+
+    # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
+    box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"
+    for name, body in (("identify", "echo 1280 800"), ("import", 'for a; do f=$a; done; echo x > "$f"'), ("convert", 'for a; do f=${a#png8:}; done; echo x > "$f"'),
+                       ("xdotool", f'echo "$@" >> {logf}')):
+        (box / name).write_text("#!/bin/sh\n" + body + "\n"); (box / name).chmod(0o755)
+    def helper(actions):
+        logf.write_text("")
+        arg = base64.b64encode(json.dumps({"op": "gui", "gui": {"display": ":99"}, "actions": actions}).encode()).decode()
+        o = subprocess.run([sys.executable, str(box / "h.py"), arg], capture_output=True, text=True, timeout=30, env={**os.environ, "PATH": f"{box}:{os.environ['PATH']}"})
+        return json.loads(o.stdout.split("@@H@@")[1]), logf.read_text().splitlines()
+    r, did = helper([{"type": "click", "x": 75, "y": 39}, {"type": "click", "x": [75, 39]}, {"type": "click", "x": [75], "y": 39}])
+    assert r["done"] == 3 and len(set(did)) == 1 and did[0].startswith("mousemove 75 39 "), (r, did)
+    r, did = helper([{"type": "click", "x": 5}, {"type": "key", "keys": ["tab"]}])
+    assert r["done"] == 0 and "thiếu tọa độ" in r["error"] and not did, (r, did)
+    for keys in (["ctrl", "w"], "ctrl+W", ["alt", "F4"]):
+        r, did = helper([{"type": "key", "keys": keys}, {"type": "click", "x": 5, "y": 5}])
+        assert r["done"] == 0 and "không đóng" in r["error"] and not did, (r, did)
+    r, did = helper([{"type": "key", "keys": ["ctrl", "1"]}]); assert did == ["key --clearmodifiers ctrl+1"], did
+    r, did = helper([{"type": "scroll", "dy": 3}, {"type": "scroll", "x": 10, "y": 20, "dy": -2}, {"type": "scroll", "x": [10, 20]}])
+    assert r["done"] == 3 and did == ["mousemove 640 400 click --repeat 3 --delay 40 5", "mousemove 10 20 click --repeat 2 --delay 40 4", "mousemove 10 20 click --repeat 5 --delay 40 5"], (r, did)
+    r, did = helper([{"type": "click", "x": 1300, "y": 5}])
+    assert "ngoài màn hình" in r["error"] and not did
+    r, did = helper([{"type": "type", "text": "5 đ", "replace": True}])
+    assert did == ["key --clearmodifiers End", "key --clearmodifiers shift+Home", "key --clearmodifiers BackSpace", "type --delay 25 -- 5 đ"], did
+    print("ok mã chạy trong container")
+
+    de = "Làm trên `http://gui.local:8000`, `http://shop.local:8080/admin`"
+    for cmd in ("find / -iname '*.pdf'", "ps aux | grep x", "curl http://erp.local:8080/a", "getent hosts erp.local", "cat /tmp/.vnpt_helper.py",
+                "curl localhost:8080", "ls; find  /home"):
+        assert agent.out_of_scope(cmd, de), cmd
+    for cmd in ("find /app -type f", "find . -name x", "curl -s http://shop.local:8080/admin/orders", "curl http://gui.local:8000/v1/screenshot",
+                "python3 -c 'steps = 1'", "find /tmp -name a", "pip install lxml", "echo 'chạy trong /srv/app' > /app/output/a"):
+        assert not agent.out_of_scope(cmd, de), cmd
+    xa = {"url": "http://gui.local:8000", "token_file": "/app/.gui_token"}
+    for cmd in ("curl -s http://gui.local:8000/api/thu", "T=$(cat /app/.gui_token); echo $T", "python3 -c 'urlopen(\"http://gui.local:8000/v1/screenshot\")'"):
+        assert "gui" in agent.out_of_scope(cmd, de, xa), cmd
+    for cmd in ("ls -la /app", "cat > /app/output/answer.json <<'EOF'\n{}\nEOF", "pdftotext /app/files/a.pdf -"):
+        assert not agent.out_of_scope(cmd, de, xa), cmd
+    env, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ps aux"})), reply(None, fin), reply(None, fin)])
+    assert not any("ps aux" in c for c in env.cmds) and "từ chối" in seen[1]["messages"][-1]["content"]
+    print("ok chặn lệnh ngoài phạm vi")
+    compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
+    print("TẤT CẢ ĐẠT")
+
+asyncio.run(main())
