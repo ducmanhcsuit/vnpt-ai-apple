@@ -6,7 +6,7 @@ Bài được chấm theo TRẠNG THÁI bạn để lại (file trong /app/outpu
 QUY TRÌNH
 1. Đọc kỹ đề. Xem mọi tài liệu đề nhắc tới TRƯỚC khi thao tác: quy chế, phụ lục, thông báo bổ sung, ảnh, mọi sheet Excel (cả sheet, dòng, cột ẩn và ghi chú).
 2. Rút ra danh sách quy tắc: điều kiện, ngoại lệ, mốc ngày, ngưỡng (từ/đến/vượt), thứ tự ưu tiên khi nhiều lý do cùng đúng, cách làm tròn. Văn bản mới hoặc phụ lục có thể sửa văn bản cũ.
-3. Đối chiếu từng đối tượng với từng quy tắc. Dùng Python để tính và so khớp, không nhẩm.
+3. Đối chiếu từng đối tượng với từng quy tắc. Dùng Python để tính và so khớp, không nhẩm. Con số cộng, trừ hay đếm từ nhiều dòng thì để script tính thẳng từ dữ liệu (đọc file gốc, hoặc bảng số bạn đọc được từ ảnh), không gõ sẵn kết quả nhẩm vào script. So mã bằng nhau tuyệt đối, và in ra từng dòng được tính, từng dòng bị loại kèm lý do để soát.
 4. Thực hiện đúng những thay đổi được yêu cầu, không thừa. Thao tác ghi thường KHÔNG hoàn tác được: kiểm tra mã, số tiền, lý do trước khi gửi, và không gửi lại nếu chưa kiểm tra lần trước đã thành công chưa.
 5. Đọc lại kết quả thật (mở lại file, tải lại trang) rồi mới gọi finish.
 
@@ -61,6 +61,8 @@ Nếu sai thì sửa. Nếu đã đúng thì gọi finish lần nữa."""
 
 NUDGE = "Bạn chưa gọi công cụ. Nếu còn việc thì gọi công cụ để làm tiếp, nếu đã xong thì gọi finish."
 STRAY = "[Harness] Có file mới ngoài /app/output: {files}. Nếu đề không yêu cầu tạo thì xóa đi (cần dùng tiếp thì chuyển sang /tmp)."
+EMPTY = ("[Harness] {files} có giá trị rỗng (null hoặc \"\"). Nếu đề không cho phép để trống thì thường là script đọc hoặc lọc sai: "
+         "xem lại dòng dữ liệu gốc tương ứng, sửa script rồi chạy lại, và kiểm tra lại cả những mục khác do script đó tính.")
 DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là chưa ghi: có thể đã ghi xong rồi mới rơi cookie lúc chuyển trang. "
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
 HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."

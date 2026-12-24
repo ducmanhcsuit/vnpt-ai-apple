@@ -314,6 +314,25 @@ async def main():
     assert "ngoài /app/output" not in json.dumps(seen[-1]["messages"][2:], ensure_ascii=False)
     print("ok báo tệp thừa")
 
+    # file JSON kết quả có giá trị rỗng: báo ngay sau lệnh, mỗi file một lần, nhắc lại lúc tự kiểm; đề cho phép để trống thì không báo
+    for f in (app / "output").iterdir(): f.unlink()
+    empty = lambda text: ((app / "output/kết quả.json").write_text(text), agent.split_new(sh(agent.watched("echo ra; exit 3", str(app), str(snap))).stdout, agent.BLANK))[1][1]
+    for text in ('{"a": [{"ma": null}]}', '{"a":null}', '{\n  "ma": "",\n  "b": 1\n}', '{"x": NaN}', '[1, null, 2]'):
+        assert empty(text) == [f"{app}/output/kết quả.json"], text
+    for text in ('{"a": 0, "b": [], "c": false}', '{"a": "null là chữ"}', '{"a": "khác \\"\\" rỗng"}'):
+        assert empty(text) == [], text
+    assert sh(agent.watched("echo ra; exit 3", str(app), str(snap))).returncode == 3
+    class Blank(Env):
+        async def exec(self, command, **kw):
+            self.cmds.append(command)
+            return ExecResult(stdout="ket qua\n" + (f"{agent.BLANK}/app/output/a.json\n" if agent.BLANK in command else ""), stderr="", return_code=0)
+    async def blanks(de):
+        _, _, seen, _ = await play([reply(None, ls), reply(None, ls), reply(None, fin), reply(None, fin)], de, env=Blank())
+        return ["giá trị rỗng" in m["content"] for m in seen[-1]["messages"] if m["role"] == "tool"]
+    assert await blanks("Ghi /app/output/a.json") == [True, False, True]
+    assert await blanks("Không có thì ghi null") == await blanks("Không rõ thì để trống") == [False] * 3
+    print("ok báo giá trị rỗng")
+
     # requests làm rơi cookie đặt trong header khi chuyển trang: 401 in ra không có nghĩa là chưa ghi
     post = "python3 -c \"import requests; r=requests.post(u, headers={'Cookie': c}, data=d); print(r.status_code)\""
     assert "xem lại" in agent.doubtful_write(post, "401 <h1>Chưa đăng nhập</h1>")

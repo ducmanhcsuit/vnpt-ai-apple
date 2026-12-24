@@ -9,6 +9,7 @@ import os
 import re
 import shlex
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -114,7 +115,8 @@ def as_list(v):
     return v or None
 
 
-SNAPSHOT, NEW = "/tmp/.vnpt_files", "@@NEW@@"
+SNAPSHOT, NEW, BLANK = "/tmp/.vnpt_files", "@@NEW@@", "@@BLANK@@"
+BLANK_VALUE = r'(^|[:,[])[[:space:]]*(null|NaN|"")[[:space:]]*([],}]|$)'       # giá trị rỗng trong file JSON
 
 
 def snapshot(root="/app", snap=SNAPSHOT):
@@ -123,14 +125,16 @@ def snapshot(root="/app", snap=SNAPSHOT):
 
 
 def watched(command, root="/app", snap=SNAPSHOT):
-    """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả. Giữ nguyên mã thoát của command."""
+    """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả và các file JSON kết quả có giá trị rỗng.
+    Giữ nguyên mã thoát của command."""
     return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
-            f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; exit $rc")
+            f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; "
+            f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; exit $rc")
 
 
-def split_new(stdout):
-    """Tách kết quả của watched thành (kết quả của lệnh, danh sách tệp mới)."""
-    mark = re.compile(rf"\n?^{NEW}(.*)\n?", re.M)
+def split_new(stdout, label=NEW):
+    """Tách kết quả của watched thành (phần còn lại, danh sách tệp mang nhãn label)."""
+    mark = re.compile(rf"\n?^{label}(.*)\n?", re.M)
     return mark.sub("", stdout or ""), mark.findall(stdout or "")
 
 
@@ -173,7 +177,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
-    stray = ()                # tệp mới ngoài /app/output, theo lệnh shell gần nhất
+    stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
     def name():
@@ -202,11 +206,17 @@ class VnptAgent(BaseAgent):
         extra = {"DISPLAY": self.gui["display"]} if self.gui and "display" in self.gui else None
         r = await env.exec(watched(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
         stdout, self.stray = split_new(r.stdout)
+        stdout, self.blank = split_new(stdout, BLANK)
+        if re.search(r'null|rỗng|để trống|""', unicodedata.normalize("NFC", self.instruction), re.I):
+            self.blank = []       # đề có nói tới giá trị rỗng: model tự quyết
         out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
         note = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
         fresh = [p for p in self.stray if p not in self.told]
         self.told.update(fresh)
         note += "\n" + prompts.STRAY.format(files=", ".join(fresh)) if fresh else ""
+        empty = [p for p in self.blank if (BLANK, p) not in self.told]
+        self.told.update((BLANK, p) for p in empty)
+        note += "\n" + prompts.EMPTY.format(files=", ".join(empty)) if empty else ""
         doubt = doubtful_write(command, out)
         note += "\n" + doubt if doubt else ""
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + note
@@ -278,7 +288,7 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.told = [], set()
+        self.stray, self.blank, self.told = [], [], set()
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -350,6 +360,8 @@ class VnptAgent(BaseAgent):
                         verified, out = True, (prompts.VERIFY_GUI if self.gui else prompts.VERIFY).format(instruction=instruction)
                         if self.stray:
                             out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
+                        if self.blank:
+                            out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
                     else:
                         out, done = "OK", True
                 else:
