@@ -23,13 +23,18 @@ class Pace:
     Hạn mức của gateway tính theo key, gộp cả ba model, nên gặp 429 thì đổi model không giúp gì (đo ngày 22/12/2026:
     9 request mỗi khung 60 giây). Hạn mức không có
     trong tài liệu hay header, và key của BTC ở vòng sau có thể khác, nên lớp này tự học: chưa gặp 429 thì chạy
-    tự do, gặp rồi thì giữ bằng số request vừa được nhận trong 60 giây, sau đó nới dần."""
-    WINDOW, FLOOR, RELAX = 60.0, 4, 180.0
+    tự do, gặp rồi thì giữ bằng số request vừa được nhận trong 60 giây, sau đó nới dần.
+
+    Hạn mức thực lúc cao lúc thấp mà một lần 429 chỉ mất vài giây: ở batch b0003, 90% thời gian chờ là do nhịp tự đặt đã
+    tụt xuống 4-5 rồi nới lại quá chậm. Vì vậy mỗi đợt nghẽn chỉ hạ một lần, sau đó nới một nấc mỗi RELAX giây.
+    Bị từ chối liên tiếp mà không request nào lọt thì nghỉ dài gấp đôi mỗi lần, phòng khi gateway tính cả request bị từ chối."""
+    WINDOW, FLOOR, RELAX, EPISODE, PAUSE = 60.0, 4, 45.0, 30.0, 6.0
 
     def __init__(self, clock=time.monotonic, sleep=asyncio.sleep):
         self.clock, self.sleep = clock, sleep
         self.sent = collections.deque()     # thời điểm gửi các request được nhận hoặc đang chờ trả lời
         self.limit, self.hold, self.changed, self.turn = None, 0.0, 0.0, None
+        self.cut, self.refused, self.streak = float("-inf"), float("-inf"), 0      # lần hạ nhịp và lần 429 gần nhất, số 429 liên tiếp
 
     def delay(self):
         """Số giây còn phải chờ trước khi được gửi."""
@@ -57,13 +62,18 @@ class Pace:
             return stamp
 
     def rejected(self, stamp):
-        """Request bị 429: không tính vào số đã nhận, hạ hạn mức và tạm dừng cả nhóm."""
+        """Request bị 429: không tính vào số đã nhận, hạ hạn mức (một lần mỗi đợt nghẽn) và tạm dừng cả nhóm."""
         now = self.clock()
         if stamp in self.sent:
             self.sent.remove(stamp)
-        self.limit, self.changed = max(self.FLOOR, min(self.limit or 10 ** 6, len(self.sent))), now
+        if now - self.cut >= self.EPISODE:
+            self.limit, self.cut = max(self.FLOOR, min(self.limit or 10 ** 6, len(self.sent))), now
+        self.changed = now
+        self.streak = 1 if any(x > self.refused for x in self.sent) else self.streak + 1
+        self.refused = now
         oldest = self.sent[0] + self.WINDOW - now if self.sent else 5.0
-        self.hold = max(self.hold, now + min(15.0, max(2.0, oldest)) * random.uniform(1.0, 1.2))
+        pause = max(min(15.0, max(2.0, oldest)), min(self.WINDOW, self.PAUSE * 2 ** min(self.streak - 1, 4)))
+        self.hold = max(self.hold, now + pause * random.uniform(1.0, 1.2))
 
 
 PACE = Pace()       # dùng chung: Harbor chạy các task song song trong một tiến trình
@@ -102,7 +112,10 @@ class LLM:
             sent = time.monotonic()
             waited, left = waited + sent - asked, deadline - sent
             if stamp is None or left < 4:
-                raise last or asyncio.TimeoutError("hết thời gian")
+                # Đã làm được việc rồi mới dính 429 lúc cuối giờ là hết giờ, không phải gateway hỏng: giữ phần đã làm.
+                if last is None or (isinstance(last, openai.RateLimitError) and self.recent):
+                    raise asyncio.TimeoutError("hết thời gian")
+                raise last
             # hai lần lỗi liên tiếp (không tính 429) thì đổi model
             short = order[(fails // 2) % len(order)]
             try:

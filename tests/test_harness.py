@@ -87,9 +87,40 @@ async def simulate(rpm, minutes, workers, counts_rejected, fixed=False):
     return ok, bad, per
 
 
+async def busy_gateway(cap, minutes, counts_rejected=False, workers=2):
+    """Gateway có hạn mức thay đổi theo thời gian: cap(giây) là số request được nhận trong 60 giây gần nhất.
+    Mỗi task nghỉ 10 giây giữa hai lần gọi. Trả về (số được nhận mỗi phút, số bị 429)."""
+    clock, window, ok, bad = Clock(), [], 0, 0
+    pace, ready = llm.Pace(clock=clock, sleep=clock.sleep), [0.0] * workers
+    while clock.t < minutes * 60:
+        i = min(range(workers), key=ready.__getitem__)
+        clock.t = max(clock.t, ready[i])
+        stamp = await pace.slot(minutes * 60)
+        if stamp is None: break
+        window[:] = [x for x in window if clock.t - x < 60]
+        good = len(window) < cap(clock.t)
+        if good or counts_rejected: window.append(clock.t)
+        if good: ok += 1
+        else: bad += 1; pace.rejected(stamp)
+        ready[i] = clock.t + (10 if good else 0.3)
+    return ok / minutes, bad
+
+
 async def main():
+    # Hạn mức tụt trong 40 giây mỗi 4 phút (người khác dùng chung key, hoặc gateway bận) rồi trở lại 9.
+    rate, bad = await busy_gateway(lambda t: 3 if t % 240 < 40 else 9, 120)
+    print(f"   gateway lúc rảnh lúc bận: nhận {rate:.1f}/phút, {bad} lần 429 trong 2 giờ")
+    assert rate > 6, "nghẽn ngắn không được làm chậm cả các phút sau"
+    rate, bad = await busy_gateway(lambda t: 9, 120, counts_rejected=True)
+    print(f"   429 tính vào hạn mức: nhận {rate:.1f}/phút, {bad} lần 429 trong 2 giờ")
+    assert rate > 5.5, "bị từ chối liên tiếp thì phải nghỉ dài dần, không tự khóa mình"
+    clock = Clock(); pace = llm.Pace(clock=clock, sleep=clock.sleep)
+    stamps = [await pace.slot(999) for _ in range(9)]
+    for x in stamps[-3:]: pace.rejected(x)
+    assert pace.limit == 8, ("một đợt nghẽn chỉ hạ nhịp một lần", pace.limit)
     for rpm, counts, fixed in ((9, False, True), (9, False, False), (9, True, False), (30, False, True), (120, False, False)):
-        ok, bad, per = await simulate(rpm, 20, 4, counts, fixed)
+        runs = [await simulate(rpm, 20, 4, counts, fixed) for _ in range(8)]       # điều nhịp có yếu tố ngẫu nhiên: lấy trung bình 8 lượt
+        ok, bad, per = sum(r[0] for r in runs) / 8, sum(r[1] for r in runs) / 8, [sum(x) // 8 for x in zip(*(r[2] for r in runs))]
         print(f"   điều nhịp: hạn mức {rpm}/phút ({'khung cố định' if fixed else 'cửa sổ trượt'}), 429 {'có' if counts else 'không'} tính vào hạn mức -> nhận {ok / 20:.1f}/phút, bị từ chối {bad / (ok + bad):.0%}, chia theo task {per}")
         assert ok / 20 > rpm * 0.7 and bad / (ok + bad) < 0.15 and max(per) < 1.5 * min(per)
     print("ok điều nhịp")
@@ -133,6 +164,14 @@ async def main():
         m.recent.extend([3] * 12); assert m.patience(0, True) == 14
         m.recent.extend([30] * 12); assert m.patience(0, True) == m.patience(0, False) == 25
         print("ok gateway hỏng: lỗi nổi lên để track2 chạy lại")
+        busy = lambda: llm.Pace(sleep=lambda s: sleep(min(s, 0.05)))
+        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.RateLimitError, 429)] * 2000, pace=busy())
+        assert ctx.metadata["steps"] == 1, "429 lúc cuối giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
+        try:
+            await play([err(openai.RateLimitError, 429)] * 2000, pace=busy())
+            raise SystemExit("429 ngay từ đầu tới hết giờ thì vẫn phải nổi lỗi")
+        except openai.RateLimitError:
+            print("ok 429 cuối giờ")
     finally:
         agent.TIME_LIMIT = keep; llm.asyncio = asyncio
 
