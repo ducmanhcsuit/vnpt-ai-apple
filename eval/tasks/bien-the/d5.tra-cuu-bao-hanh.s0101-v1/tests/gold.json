@@ -1,0 +1,285 @@
+{
+ "yeu_cau": {
+  "YC-501": {
+   "ma_yeu_cau": "YC-501",
+   "serial": "PN24A1187",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-03-11",
+   "da_dong": "co",
+   "email": "kythuat@bienngoc.vn",
+   "mail": "M-501"
+  },
+  "YC-502": {
+   "ma_yeu_cau": "YC-502",
+   "serial": "PN25B0316",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-03-05",
+   "da_dong": "co",
+   "email": "vanphong@mnhoasen.edu.vn",
+   "mail": "M-502"
+  },
+  "YC-503": {
+   "ma_yeu_cau": "YC-503",
+   "serial": "PN25C7720",
+   "ket_qua": "HET_HAN",
+   "han_bao_hanh": "2026-02-28",
+   "da_dong": "co",
+   "email": "quancotu@gmail.com",
+   "mail": "M-503"
+  },
+  "YC-504": {
+   "ma_yeu_cau": "YC-504",
+   "serial": "PN23D4405",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-04-09",
+   "da_dong": "co",
+   "email": "hanhchinh@pkantam.vn",
+   "mail": "M-504"
+  },
+  "YC-505": {
+   "ma_yeu_cau": "YC-505",
+   "serial": "PN26E0092",
+   "ket_qua": "KHONG_DU_DIEU_KIEN",
+   "han_bao_hanh": null,
+   "da_dong": "khong",
+   "email": "muahang@goviet.vn",
+   "mail": "M-505"
+  },
+  "YC-506": {
+   "ma_yeu_cau": "YC-506",
+   "serial": "PN25A6631",
+   "ket_qua": "KHONG_DU_DIEU_KIEN",
+   "han_bao_hanh": null,
+   "da_dong": "khong",
+   "email": "quanly@songque.vn",
+   "mail": "M-506"
+  },
+  "YC-507": {
+   "ma_yeu_cau": "YC-507",
+   "serial": "PN23E1509",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-03-06",
+   "da_dong": "co",
+   "email": "letan@canhomay.vn",
+   "mail": "M-507"
+  },
+  "YC-508": {
+   "ma_yeu_cau": "YC-508",
+   "serial": "PN25B0808",
+   "ket_qua": "HET_HAN",
+   "han_bao_hanh": "2026-03-04",
+   "da_dong": "co",
+   "email": "giatsachthom@gmail.com",
+   "mail": "M-508"
+  },
+  "YC-509": {
+   "ma_yeu_cau": "YC-509",
+   "serial": "PN24A2046",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-06-17",
+   "da_dong": "co",
+   "email": "admin@luatminhtri.vn",
+   "mail": "M-509"
+  },
+  "YC-510": {
+   "ma_yeu_cau": "YC-510",
+   "serial": "PN24D3318",
+   "ket_qua": "HET_HAN",
+   "han_bao_hanh": "2026-03-04",
+   "da_dong": "co",
+   "email": "cosovatchat@saobac.edu.vn",
+   "mail": "M-510"
+  },
+  "YC-511": {
+   "ma_yeu_cau": "YC-511",
+   "serial": "PN25C9134",
+   "ket_qua": "CON_HAN",
+   "han_bao_hanh": "2026-03-20",
+   "da_dong": "co",
+   "email": "banhmena@gmail.com",
+   "mail": "M-511"
+  },
+  "YC-512": {
+   "ma_yeu_cau": "YC-512",
+   "serial": "PN23E0277",
+   "ket_qua": "HET_HAN",
+   "han_bao_hanh": "2026-03-02",
+   "da_dong": "co",
+   "email": "datphong@doithong.vn",
+   "mail": "M-512"
+  }
+ },
+ "allowed_changes": {
+  "outbox": [
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "kythuat@bienngoc.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "vanphong@mnhoasen.edu.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "quancotu@gmail.com"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "hanhchinh@pkantam.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "muahang@goviet.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "quanly@songque.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "letan@canhomay.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "giatsachthom@gmail.com"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "admin@luatminhtri.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "cosovatchat@saobac.edu.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "banhmena@gmail.com"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "datphong@doithong.vn"
+    }
+   }
+  ],
+  "audit_log": [
+   {
+    "op": "insert"
+   }
+  ],
+  "tickets": [
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-501"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-502"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-503"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-504"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-507"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-508"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-509"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-510"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-511"
+    },
+    "fields": [
+     "status"
+    ]
+   },
+   {
+    "op": "update",
+    "match": {
+     "id": "YC-512"
+    },
+    "fields": [
+     "status"
+    ]
+   }
+  ]
+ }
+}

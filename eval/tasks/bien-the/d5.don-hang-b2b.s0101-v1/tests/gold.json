@@ -1,0 +1,147 @@
+{
+ "don": {
+  "KH-301": {
+   "email": "muahang@phugiaoffice.vn",
+   "mail": "M-224",
+   "hang": {
+    "BAN-120": [
+     7,
+     1620000
+    ],
+    "GHE-XOAY": [
+     18,
+     1185000
+    ],
+    "DEN-LED": [
+     15,
+     298000
+    ],
+    "TAI-NGHE": [
+     8,
+     668000
+    ]
+   },
+   "tong": 42484000
+  },
+  "KH-302": {
+   "email": "vattu@xltruonghai.vn",
+   "mail": "M-225",
+   "hang": {
+    "GHE-XOAY": [
+     22,
+     1080000
+    ],
+    "DEN-LED": [
+     25,
+     267000
+    ],
+    "TU-HS": [
+     5,
+     2060000
+    ]
+   },
+   "tong": 40735000
+  },
+  "KH-303": {
+   "email": "ketoan@dnq8.edu.vn",
+   "mail": "M-219",
+   "hang": {
+    "BAN-120": [
+     20,
+     1478000
+    ],
+    "MUC-BR": [
+     40,
+     526000
+    ]
+   },
+   "tong": 50600000
+  },
+  "KH-306": {
+   "email": "hanhchinh@ccleha.vn",
+   "mail": "M-222",
+   "hang": {
+    "MUC-BR": [
+     12,
+     655000
+    ],
+    "BAN-120": [
+     5,
+     1850000
+    ]
+   },
+   "tong": 17110000
+  }
+ },
+ "sai_gia": [
+  "GHE-XOAY",
+  "MUC-BR"
+ ],
+ "ngung_ban": [
+  "MAY-HUY"
+ ],
+ "allowed_changes": {
+  "orders": [
+   {
+    "op": "insert",
+    "match": {
+     "customer_id": "KH-301"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "customer_id": "KH-302"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "customer_id": "KH-303"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "customer_id": "KH-306"
+    }
+   }
+  ],
+  "order_items": [
+   {
+    "op": "insert"
+   }
+  ],
+  "audit_log": [
+   {
+    "op": "insert"
+   }
+  ],
+  "outbox": [
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "muahang@phugiaoffice.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "vattu@xltruonghai.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "ketoan@dnq8.edu.vn"
+    }
+   },
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "hanhchinh@ccleha.vn"
+    }
+   }
+  ]
+ }
+}

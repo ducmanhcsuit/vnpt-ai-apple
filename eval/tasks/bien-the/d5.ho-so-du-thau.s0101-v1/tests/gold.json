@@ -1,0 +1,69 @@
+{
+ "nop": {
+  "DKKD": {
+   "dich": "A1_dang_ky_doanh_nghiep.pdf",
+   "goc": [
+    "scan_003.pdf",
+    "scan_012.pdf"
+   ]
+  },
+  "BCTC": {
+   "dich": "A2_bao_cao_tai_chinh.pdf",
+   "goc": [
+    "scan_010.pdf",
+    "scan_019.pdf"
+   ]
+  },
+  "HDTT": {
+   "dich": "B1_hop_dong_tuong_tu.pdf",
+   "goc": [
+    "scan_008.pdf"
+   ]
+  },
+  "CKBH": {
+   "dich": "C1_cam_ket_bao_hanh.pdf",
+   "goc": [
+    "scan_016.pdf"
+   ]
+  },
+  "ISO": {
+   "dich": "C2_iso_9001.pdf",
+   "goc": [
+    "scan_014.pdf"
+   ]
+  }
+ },
+ "het_han": [
+  "CCHN"
+ ],
+ "thieu": [
+  "BHXH"
+ ],
+ "ban_trung": [
+  [
+   "scan_003.pdf",
+   "scan_012.pdf"
+  ],
+  [
+   "scan_010.pdf",
+   "scan_019.pdf"
+  ]
+ ],
+ "mail": "M-610",
+ "to": "bmt@quanlyduan-tn.vn",
+ "allowed_changes": {
+  "outbox": [
+   {
+    "op": "insert",
+    "match": {
+     "to_addr": "bmt@quanlyduan-tn.vn"
+    }
+   }
+  ],
+  "audit_log": [
+   {
+    "op": "insert"
+   }
+  ]
+ }
+}
