@@ -1,5 +1,9 @@
 # Tiến độ (cập nhật 24/12/2026)
 
+## Harness 0.2.8: đã đo trên biến thể, chốt giữ, QD-003 (24/12/2026)
+
+`bien-the`: 9/12 → 10/12 lượt đúng, 3/3 từ 2/4 → 3/4, token 5,04 → 5,18 triệu (`20261224-1911-bien-the-h028`). Đã sửa E10: tính bằng script từ dữ liệu gốc và in từng dòng để soát; nhắc khi file JSON kết quả có giá trị rỗng. Chưa đo `dev`/`holdout`. Lỗi còn lại: E3 qua `curl -X POST -L` và E2 (viết thư không dấu), xem `eval/runs/20261224-1911-bien-the-h028/phan-tich.md`.
+
 ## Harness 0.2.7: đã đo trên biến thể, chốt giữ (QD-002) (24/12/2026)
 
 | `bien-the`, 4 task × 3 lần | 0.2.6 | 0.2.7 |
@@ -49,7 +53,7 @@ Run `20261223-1415-dev5-h025` (2 bài, đứt giữa chừng vì máy tắt đ�
 
 Thay đổi của 0.2.4 (nhắc ghi bản nháp, cắt request treo) và 0.2.5 (giữ ghi chú đọc ảnh) nằm trong docstring và prompt của `harness/`. Batch đủ 100 bài bằng 0.2.5: `b0003`, xem trên.
 
-Harness hiện tại: 0.2.7 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
+Harness hiện tại: 0.2.8 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
 
 ## 6 task ví dụ, bản 0.2.1, có bộ chấm (`jobs/ex-v2`)
 d1 đến d6 đều 1.0. Bản 0.2.3 cũng 6/6 (`jobs/20261222-2353-vi-du-h023`).
