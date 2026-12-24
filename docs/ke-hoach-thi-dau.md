@@ -109,6 +109,7 @@ Bảng phân loại lỗi dùng thống nhất:
 | E7 | Timeout | Budget manager, cắt vòng lặp, ghi output dự phòng |
 | E8 | Lỗi API (rate limit, 5xx, timeout mạng) | Retry có backoff, giới hạn song song |
 | E9 | Hiểu sai nội dung ảnh / PDF / GUI | Đổi model vision, OCR dự phòng, cắt vùng ảnh |
+| E10 | Đọc đúng dữ liệu nhưng tính hoặc lọc sai (script lỗi, cộng trừ nhầm dòng) | Tính bằng script, in từng dòng được tính và bị loại, kiểm giá trị rỗng |
 
 **Mốc 27/12:** đã xử lý các nhóm lỗi lớn nhất; điểm hold-out tăng ổn định so với baseline.
 

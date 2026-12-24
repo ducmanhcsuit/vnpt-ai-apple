@@ -8,6 +8,9 @@ Thêm dòng mới ở cuối mỗi bảng; không sửa dòng cũ. Run ID trỏ 
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 22/12/2026 23:52 | `20261222-2353-vi-du-h023` | `e1b1643`-dirty (harness 0.2.3) | 6 task ví dụ BTC | 1 | 6 / 6 | 100 | – | 325k | 315 | 0 | Gateway chập chờn, d3 mất 546 s và d4 mất 512 s trên 600 s |
 | 23/12/2026 17:55 | `20261223-1415-dev5-h025` (2 bài) và `20261223-1735-dev3-h025` (3 bài) | `e1b1643`-dirty (harness 0.2.5) | 5 bài dev hay sát giờ | 1 | không có bộ chấm | – | – | 713k mỗi task | 530 | 2 bài chưa gọi finish | So với `b0002`: 5/5 có file kết quả (trước 3/5), token gần như không đổi (725k) |
+| 24/12/2026 03:32 | `20261224-0332-bien-the-h026` | `4413867`-dirty (harness 0.2.6) | bien-the (4 task) | 3 | 6 / 12 | 50 | 0/4 | 557k | 540 | 3 lượt chưa gọi finish | Mốc đầu tiên của tập. Checker chấm oan 1 lượt bảo hành, đã sửa; tính lại là 7/12 và 3/3 = 1/4 |
+| 24/12/2026 04:40 | `20261224-0440-dev6-h026` | `4413867`-dirty (harness 0.2.6) | 6 bài dev lâu nhất ở `b0003` | 1 | không có bộ chấm | – | – | 561k mỗi task | 563 | 3 bài chưa gọi finish | So với `b0003`: finish 1/6 lên 3/6, chờ nhịp gần như không đổi (192 s và 189 s), token tăng 38% (406k) |
+| 24/12/2026 17:45 | `20261224-1745-bien-the-h027` | `4413867`-dirty (harness 0.2.7) | bien-the (4 task) | 3 | 9 / 12 | 75 | 2/4 | 430k | 499 | 3 lượt chưa gọi finish | Sửa E1 (tệp tạm) và E3 (401 giả). Cùng checker đã sửa, 0.2.6 là 7/12 và 1/4. Không task nào giảm; còn E10 ×2, E7 ×1 |
 
 ## Lượt nộp
 
@@ -17,3 +20,4 @@ Vòng 1: tối đa 5 lượt/ngày. Private Test: tối đa 3 lượt, ngày 31/
 |---|---|---|---|---|---|---|---|---|
 | 22/12/2026 23:56 | 1 | 1 | `e1b1643`-dirty (harness 0.2.3) | `b0001` (dừng sớm, 9/100 task) | không có | 8,8 (hạng 39) | | Nộp thử để kiểm tra cổng; 91 task tính 0 |
 | 23/12/2026 12:04 | 1 | 1 | `e1b1643`-dirty (harness 0.2.3) | `b0002` (100/100 task) | không có | 86,5 | | Batch đầy đủ đầu tiên; 37,2 triệu token, 6 task hết giờ khi chưa gọi finish |
+| 24/12/2026 00:27 | 1 | 1 | `e1b1643`-dirty (harness 0.2.5) | `b0003` (100/100 task) | không có | 88,2 | | Giữ ghi chú đọc ảnh, nhắc ghi bản nháp, cắt request treo; 26,8 triệu token, 10 task không kết thúc bằng finish (gateway chờ lâu hơn) |

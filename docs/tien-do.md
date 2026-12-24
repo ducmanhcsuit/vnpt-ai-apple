@@ -1,4 +1,39 @@
-# Tiến độ (cập nhật 23/12/2026)
+# Tiến độ (cập nhật 24/12/2026)
+
+## Harness 0.2.7: đã đo trên biến thể, chốt giữ (QD-002) (24/12/2026)
+
+| `bien-the`, 4 task × 3 lần | 0.2.6 | 0.2.7 |
+|---|---|---|
+| Lượt đúng (cùng checker đã sửa) | 7/12 | 9/12 |
+| Task đúng cả 3 lần | 1/4 | 2/4 |
+| Token cả run | 6,33 triệu | 5,04 triệu |
+
+Đã sửa: tệp tạm chỉ ghi vào `/tmp` và nhắc dọn tệp thừa (E1); gửi form không đi theo chuyển hướng, nhắc khi gặp 401 sau khi ghi (E3). Hai lời nhắc tự động chưa kích hoạt lần nào trong eval. Chưa đo `dev`/`holdout` vì task public không có bộ chấm. Lỗi còn lại: E10 (tính sai) và E7, xem `eval/runs/20261224-1745-bien-the-h027/phan-tich.md`.
+
+## Đo harness 0.2.6 trên gateway thật (24/12/2026)
+
+| Run | Kết quả |
+|---|---|
+| `20261224-0332-bien-the-h026`: 4 biến thể × 3 lần | 6/12 lượt đúng; sau khi sửa một checker chấm oan là 7/12, 3/3 = 1/4 |
+| `20261224-0440-dev6-h026`: 6 bài dev lâu nhất ở `b0003` | finish 3/6 (trước 1/6), chờ nhịp 189 s (trước 192 s), token 561k mỗi bài (trước 406k) |
+
+Mục tiêu giảm thời gian chờ nhịp của QD-001 chưa thấy trên 6 bài này. Đã tìm ra hai lỗi có cách sửa rõ: tệp tạm để trong thư mục gốc (E1) và gửi trùng thư do 401 giả (E3), xem `eval/runs/20261224-0332-bien-the-h026/phan-tich.md`. Việc tiếp theo: chọn nhóm lỗi rồi sửa bằng `sua-loi`. Bộ biến thể sinh từ `eval/gen_*.py` (chạy trên Windows).
+
+## Harness 0.2.6: đã sửa, test offline đạt, chưa chạy với gateway thật (24/12/2026)
+
+Sửa cách điều nhịp gọi gateway, xem QD-001 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: chạy thử 6 bài dev sát giờ rồi so với `b0003`.
+
+## Batch `b0003`, harness 0.2.5: 88,2 điểm (nộp 24/12/2026 0:27)
+
+| | `b0002` (0.2.3) | `b0003` (0.2.5) |
+|---|---|---|
+| Bài xong / exception | 100 / 0 | 100 / 0 |
+| Không kết thúc bằng finish | 6 | 10 |
+| Có vào bước tự kiểm | 81 | 65 |
+| Thời gian trung bình mỗi bài | 302 giây | 383 giây |
+| Token | 37,2 triệu | 26,8 triệu |
+
+Trên 8 bài đầu, thời gian chờ giới hạn gateway là 201 giây mỗi bài (`b0002`: 88 giây). Vì vậy điểm hai batch không so sánh thuần bản harness được.
 
 ## Thử harness 0.2.5 trên 5 bài dev: xong (23/12/2026)
 
@@ -12,9 +47,9 @@ Run `20261223-1415-dev5-h025` (2 bài, đứt giữa chừng vì máy tắt đ�
 | d5.doi-chieu-ba-ben.s0102 | – | đáp án giống hệt |
 | d5.don-hang-b2b.s0101 | hết giờ, không tạo đơn nào | vẫn hết giờ: mới tạo 1 đơn, chưa có mặt hàng |
 
-Thay đổi của 0.2.4 (nhắc ghi bản nháp, cắt request treo) và 0.2.5 (giữ ghi chú đọc ảnh) nằm trong docstring và prompt của `harness/`. Việc tiếp theo: batch đủ 100 bài bằng 0.2.5.
+Thay đổi của 0.2.4 (nhắc ghi bản nháp, cắt request treo) và 0.2.5 (giữ ghi chú đọc ảnh) nằm trong docstring và prompt của `harness/`. Batch đủ 100 bài bằng 0.2.5: `b0003`, xem trên.
 
-Harness hiện tại: 0.2.5 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5), đều bằng 0.2.3.
+Harness hiện tại: 0.2.7 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
 
 ## 6 task ví dụ, bản 0.2.1, có bộ chấm (`jobs/ex-v2`)
 d1 đến d6 đều 1.0. Bản 0.2.3 cũng 6/6 (`jobs/20261222-2353-vi-du-h023`).
