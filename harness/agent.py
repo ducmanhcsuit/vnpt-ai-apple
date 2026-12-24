@@ -18,7 +18,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -114,6 +114,34 @@ def as_list(v):
     return v or None
 
 
+SNAPSHOT, NEW = "/tmp/.vnpt_files", "@@NEW@@"
+
+
+def snapshot(root="/app", snap=SNAPSHOT):
+    """Lệnh ghi lại danh sách tệp có sẵn trong root, trừ thư mục kết quả."""
+    return f"find {root} -path {root}/output -prune -o -type f -print > {snap}"
+
+
+def watched(command, root="/app", snap=SNAPSHOT):
+    """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả. Giữ nguyên mã thoát của command."""
+    return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
+            f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; exit $rc")
+
+
+def split_new(stdout):
+    """Tách kết quả của watched thành (kết quả của lệnh, danh sách tệp mới)."""
+    mark = re.compile(rf"\n?^{NEW}(.*)\n?", re.M)
+    return mark.sub("", stdout or ""), mark.findall(stdout or "")
+
+
+def doubtful_write(command, out):
+    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
+    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
+    if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
+        return prompts.DOUBTFUL
+    return None
+
+
 def clip(text, limit=MAX_OUT):
     if len(text) <= limit:
         return text
@@ -145,6 +173,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    stray = ()                # tệp mới ngoài /app/output, theo lệnh shell gần nhất
 
     @staticmethod
     def name():
@@ -157,7 +186,7 @@ class VnptAgent(BaseAgent):
         """Cài thư viện Python và file trợ giúp. Lỗi ở đây không làm hỏng lượt: model vẫn tự xoay xở được."""
         pip = (f"python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null || "
                f"timeout 100 python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore {PACKAGES}")
-        for cmd, limit in ((PUT_HELPER, 30), (pip, 120), (pip, 120)):
+        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (pip, 120), (pip, 120)):
             try:
                 r = await environment.exec(cmd, timeout_sec=limit)
                 if r.return_code:
@@ -171,9 +200,15 @@ class VnptAgent(BaseAgent):
     async def shell(self, env, command, timeout_sec=60):
         limit = int(max(3, min(180, float(timeout_sec or 60), self.deadline - time.monotonic() - 5)))
         extra = {"DISPLAY": self.gui["display"]} if self.gui and "display" in self.gui else None
-        r = await env.exec(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}", env=extra, timeout_sec=limit + 10)
-        out = "\n".join(s.rstrip() for s in (r.stdout, r.stderr) if s and s.strip())
+        r = await env.exec(watched(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
+        stdout, self.stray = split_new(r.stdout)
+        out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
         note = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
+        fresh = [p for p in self.stray if p not in self.told]
+        self.told.update(fresh)
+        note += "\n" + prompts.STRAY.format(files=", ".join(fresh)) if fresh else ""
+        doubt = doubtful_write(command, out)
+        note += "\n" + doubt if doubt else ""
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + note
 
     async def helper(self, env, req):
@@ -243,6 +278,7 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
+        self.stray, self.told = [], set()
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -312,6 +348,8 @@ class VnptAgent(BaseAgent):
                         out = "Hãy xem kết quả các công cụ khác trước, rồi gọi finish riêng."
                     elif not verified and self.deadline - time.monotonic() > HURRY_AT:
                         verified, out = True, (prompts.VERIFY_GUI if self.gui else prompts.VERIFY).format(instruction=instruction)
+                        if self.stray:
+                            out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
                     else:
                         out, done = "OK", True
                 else:

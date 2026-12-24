@@ -294,6 +294,33 @@ async def main():
     env, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ps aux"})), reply(None, fin), reply(None, fin)])
     assert not any("ps aux" in c for c in env.cmds) and "từ chối" in seen[1]["messages"][-1]["content"]
     print("ok chặn lệnh ngoài phạm vi")
+    # tệp mới ngoài thư mục kết quả: báo đúng một lần, giữ mã thoát; tệp có sẵn, tệp trong output và trong /tmp thì không báo
+    app = Path(tempfile.mkdtemp()); (app / "files/con").mkdir(parents=True); (app / "output").mkdir(); snap = app.parent / (app.name + ".ds")
+    (app / "files/có sẵn.pdf").write_text("a")
+    sh = lambda c: subprocess.run(["bash", "-c", c], capture_output=True, text=True)
+    assert agent.split_new(sh(agent.watched("echo a", str(app), str(snap))).stdout) == ("a\n", []), "chưa có danh sách ban đầu thì không báo"
+    assert sh(agent.snapshot(str(app), str(snap))).returncode == 0
+    r = sh(agent.watched(f"cd {app}; echo b >> 'files/có sẵn.pdf'; echo x > output/a.json; echo x > 'files/con/tạm 1.txt'; echo ra; exit 3", str(app), str(snap)))
+    assert r.returncode == 3 and agent.split_new(r.stdout) == ("ra\n", [f"{app}/files/con/tạm 1.txt"]), r
+    class Stray(Env):
+        async def exec(self, command, **kw):
+            self.cmds.append(command)
+            return ExecResult(stdout="ket qua\n" + (f"{agent.NEW}/app/files/out.txt\n" if agent.NEW in command else ""), stderr="", return_code=0)
+    ls = ("run_shell", {"command": "ls"})
+    _, _, seen, _ = await play([reply(None, ls), reply(None, ls), reply(None, fin), reply(None, fin)], env=Stray())
+    tools = [m["content"] for m in seen[-1]["messages"] if m["role"] == "tool"]
+    assert ["/app/files/out.txt" in x for x in tools] == [True, False, True] and agent.NEW not in "".join(tools), tools
+    _, _, seen, _ = await play([reply(None, ls), reply(None, fin), reply(None, fin)])
+    assert "ngoài /app/output" not in json.dumps(seen[-1]["messages"][2:], ensure_ascii=False)
+    print("ok báo tệp thừa")
+
+    # requests làm rơi cookie đặt trong header khi chuyển trang: 401 in ra không có nghĩa là chưa ghi
+    post = "python3 -c \"import requests; r=requests.post(u, headers={'Cookie': c}, data=d); print(r.status_code)\""
+    assert "xem lại" in agent.doubtful_write(post, "401 <h1>Chưa đăng nhập</h1>")
+    assert "xem lại" in agent.doubtful_write("s = requests.Session()\ns.post(u)", "gửi M-1: 401")
+    for cmd, out in ((post, "303"), (post, "tổng 14010 đ"), ("python3 -c 'requests.get(u)'", "401"), ("curl -X POST u", "HTTP/1.0 401"), ("ls", "401")):
+        assert not agent.doubtful_write(cmd, out), (cmd, out)
+    print("ok nhắc 401 sau khi ghi")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
     print("TẤT CẢ ĐẠT")
 

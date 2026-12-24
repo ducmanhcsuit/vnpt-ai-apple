@@ -20,3 +20,9 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: `Pace` hạ nhịp một lần mỗi đợt nghẽn, nới một nấc mỗi 45 giây (trước là 180), nghỉ tối thiểu 6 giây và gấp đôi khi bị từ chối liên tiếp. Mô phỏng gateway lúc rảnh lúc bận: 4,2 → 5,4 request/phút, chờ 16 → 10 giây mỗi lần gọi. Hạn mức ổn định: vẫn 9/phút, nhưng tỉ lệ bị từ chối tăng từ 4% lên 12%
 - **Lý do**: một lần 429 chỉ mất vài giây, còn nhịp đặt thấp thì mọi lần gọi sau đều phải chờ
 - **Đã thử, bỏ**: nới 30 giây (bị từ chối 17%); "hồi nhanh tới mức cũ, dò chậm lên cao hơn" (phức tạp hơn mà không nhanh hơn)
+
+### QD-002 · 24/12 · Tệp tạm chỉ ở `/tmp`; gửi form không đi theo chuyển hướng
+- **Trạng thái**: chốt
+- **Bối cảnh**: E1 và E3, run `20261224-0332-bien-the-h026`: tệp tạm để lại trong thư mục tài liệu nguồn; gửi trùng thư do `requests` báo 401 sau khi đã ghi xong
+- **Quyết định / Kết quả**: Khi cần tệp trung gian, harness chỉ ghi vào `/tmp` và nhắc dọn tệp mới ngoài `/app/output`. Khi gửi form ghi dữ liệu, harness không đi theo chuyển hướng; gặp 401 sau khi ghi thì xem lại trạng thái thật trước khi gửi lại. `bien-the` 7/12 → 9/12, 3/3 1/4 → 2/4 (`20261224-1745-bien-the-h027`)
+- **Lý do**: hai lỗi không còn xuất hiện, không task nào giảm. Người dùng chốt giữ dù chưa đo được `dev`/`holdout` (task public không có bộ chấm). Mẫu nhỏ, và hai lời nhắc tự động chưa kích hoạt lần nào trong eval
