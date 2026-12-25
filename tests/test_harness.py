@@ -373,6 +373,23 @@ async def main():
     assert await blanks("Không có thì ghi null") == await blanks("Không rõ thì để trống") == [False] * 3
     print("ok báo giá trị rỗng")
 
+    # cài gói từ bản mang theo; chỉ thử mạng khi cách đó hỏng; không đưa gói vào được cũng không làm hỏng lượt
+    assert {n.name.split("-")[0] for n in agent.WHEELS.glob("*.whl")} >= {"openpyxl", "et_xmlfile", "pillow", "requests", "beautifulsoup4", "soupsieve"}
+    class Box(Env):
+        def __init__(self, rc=0, broken=False): super().__init__(); self.rc, self.broken, self.up = rc, broken, []
+        async def upload_dir(self, src, dst):
+            if self.broken: raise RuntimeError("hỏng")
+            self.up.append((src, dst))
+        async def exec(self, command, **kw):
+            self.cmds.append(command); return ExecResult(stdout="", stderr="", return_code=self.rc if "pip install" in command else 0)
+    a = agent.VnptAgent(logs_dir=Path(tempfile.mkdtemp()), model_name="openai/x")
+    for box, installs in ((Box(), 1), (Box(rc=1), 2), (Box(rc=1, broken=True), 2)):
+        await a.setup(box)
+        got = [c for c in box.cmds if "pip install" in c]
+        assert len(got) == installs and "--no-index" in got[0] and "--no-index" not in "".join(got[1:]), got
+        assert box.broken or box.up == [(agent.WHEELS, agent.WHEELS_IN)]
+    print("ok cài gói không cần mạng")
+
     # requests làm rơi cookie đặt trong header khi chuyển trang: 401 in ra không có nghĩa là chưa ghi
     post = "python3 -c \"import requests; r=requests.post(u, headers={'Cookie': c}, data=d); print(r.status_code)\""
     assert "xem lại" in agent.doubtful_write(post, "401 <h1>Chưa đăng nhập</h1>")

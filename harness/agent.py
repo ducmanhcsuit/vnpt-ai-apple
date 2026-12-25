@@ -29,6 +29,8 @@ MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
 PUT_HELPER = f"echo {base64.b64encode(gui_helper.CODE.encode()).decode()} | base64 -d > {HELPER}"
 PACKAGES = "openpyxl pillow requests beautifulsoup4"      # ít gói, không biên dịch .pyc: đỡ ghi đĩa khi chạy song song
+WHEELS = Path(__file__).with_name("wheels")     # mang theo vì môi trường task của vòng 2 không có mạng (mục 6.2 tài liệu nộp bài)
+WHEELS_IN = "/tmp/.harness_wheels"
 
 NUM = {"type": "number"}
 
@@ -188,14 +190,21 @@ class VnptAgent(BaseAgent):
 
     async def setup(self, environment):
         """Cài thư viện Python và file trợ giúp. Lỗi ở đây không làm hỏng lượt: model vẫn tự xoay xở được."""
-        pip = (f"python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null || "
-               f"timeout 100 python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore {PACKAGES}")
-        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (pip, 120), (pip, 120)):
+        have = "python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null"
+        pip = "python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore"
+        try:
+            await environment.upload_dir(WHEELS, WHEELS_IN)
+        except Exception as e:
+            self.logger.warning("setup: không đưa được gói cài sẵn vào: %s", e)
+        local = f"{have} || timeout 60 {pip} --no-index --find-links {WHEELS_IN} {PACKAGES}; rc=$?; rm -rf {WHEELS_IN}; exit $rc"
+        # dự phòng khi gói mang theo không hợp với image: tải từ mạng, không có mạng thì bỏ cuộc nhanh
+        net = f"{have} || timeout 60 {pip} --retries 1 --timeout 8 {PACKAGES}"
+        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (local, 75), (net, 75)):
             try:
                 r = await environment.exec(cmd, timeout_sec=limit)
                 if r.return_code:
                     self.logger.warning("setup: %s", ((r.stdout or "") + (r.stderr or ""))[-300:])
-                elif cmd == pip:
+                elif cmd == local:
                     break
             except Exception as e:
                 self.logger.warning("setup: %s", e)
