@@ -317,7 +317,7 @@ class VnptAgent(BaseAgent):
                     messages.append({"role": "user", "content": remind.format(left=int(left))})
             history.compact(messages, used, BUDGET)
             try:
-                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice, quick=bool(self.gui))
+                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice)
             except ContextTooLong as e:
                 self.logger.warning("ngữ cảnh quá dài: %s", e)
                 if len(messages) <= 3:
