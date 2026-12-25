@@ -26,8 +26,8 @@ def reply(content=None, *calls, p=100, think=None):
 
 class Stream:
     """Câu trả lời gửi dần như gateway thật: tham số công cụ bị cắt đôi, usage nằm ở mẩu cuối không có choices.
-    pause: giây nghỉ trước mỗi mẩu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
-    def __init__(self, r, pause=0, cut=None):
+    pause: giây nghỉ trước mỗi mẩu; first: riêng cho mẩu đầu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
+    def __init__(self, r, pause=0, cut=None, first=None):
         self.closed, m = False, r.choices[0].message
         part = lambda content=None, think=None, calls=None, end=None: NS(id=r.id, usage=None, choices=[NS(finish_reason=end, delta=NS(content=content, reasoning_content=think, tool_calls=calls))])
         out = [part("", m.reasoning_content), part(m.content)]
@@ -36,8 +36,8 @@ class Stream:
             out += [part(calls=[NS(index=i, id=c.id, function=NS(name=c.function.name, arguments=a[:k]))]), part(calls=[NS(index=i, id=None, function=NS(name=None, arguments=a[k:]))])]
         out += [cut] if cut else [part(end=r.choices[0].finish_reason), NS(id=r.id, usage=r.usage, choices=[])]
         async def gen():
-            for x in out:
-                await SLEEP(pause)
+            for i, x in enumerate(out):
+                await SLEEP(pause if i or first is None else first)
                 if isinstance(x, Exception): raise x
                 if x == "hết": return
                 yield x
@@ -162,7 +162,7 @@ async def main():
     print("ok tham số hỏng, công cụ lỗi, không gọi công cụ")
 
     sleep = asyncio.sleep
-    llm.asyncio = NS(sleep=lambda s: sleep(0), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
+    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0)})
     e = err(openai.InternalServerError, 500)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)])
     assert [s["model"] for s in seen] == ["x/v-pro", "x/v-pro", "x/v-swift", "x/v-pro"], ("5xx hai lần thì đổi model", [s["model"] for s in seen])
@@ -179,12 +179,14 @@ async def main():
         todo, old = list(streams), (llm.SILENCE, llm.CALL_TIMEOUTS)
         async def create(**kw):
             assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
-            return todo.pop(0)
+            x = todo.pop(0)
+            if isinstance(x, Exception): raise x
+            return x
         m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
         llm.SILENCE, llm.CALL_TIMEOUTS = silence, limits
         try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
         finally: llm.SILENCE, llm.CALL_TIMEOUTS = old
-        assert all(s.closed for s in streams), "stream nào cũng phải được đóng"
+        assert all(s.closed for s in streams if isinstance(s, Stream)), "stream nào cũng phải được đóng"
         return r, m.stats
     two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
     r, st = await ask(Stream(two, pause=0.3))
@@ -192,12 +194,22 @@ async def main():
     assert [(c.id, c.function.name, json.loads(c.function.arguments)["command"]) for c in msg.tool_calls] == [("c0", "run_shell", "ls -la"), ("c1", "run_shell", "pwd")]
     assert (msg.content, msg.reasoning_content, r.usage.prompt_tokens, r.id) == ("đọc", "nghĩ", 100, "chatcmpl-1")
     assert st["timeouts"] == st["too_long"] == 0 and st["latency_s"] > 1.5 and st["first_s"] <= 1.5, ("tổng lâu hơn SILENCE nhưng vẫn chảy đều thì không cắt", st)
-    for bad, want in ((Stream(two, pause=4), (1, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
+    for bad, want in ((Stream(two, pause=9), (0, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
         r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
     r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
+    # request bị giữ lâu rồi mới trả lời thì không bỏ; treo hẳn thì request dự phòng thay ngay; cả hai cùng treo mới tính là treo
+    old, new = reply("cũ", ("run_shell", {"command": "a"})), reply("mới", ("run_shell", {"command": "b"}))
+    for streams, want in (([Stream(old, first=0.2)], ("cũ", 0, 0)),                                  # nhanh: không gửi thêm
+                          ([Stream(old, first=1.5), Stream(new, first=9)], ("cũ", 1, 0)),            # chỉ chậm: vẫn dùng request cũ
+                          ([Stream(old, first=9), Stream(new, first=0.2)], ("mới", 1, 0)),           # treo: dùng request dự phòng
+                          ([Stream(old, first=9), err(openai.RateLimitError, 429), Stream(new)], ("mới", 1, 1)),     # dự phòng bị 429
+                          ([Stream(old, first=9), Stream(old, first=9), Stream(new)], ("mới", 1, 1))):
+        r, st = await ask(*streams, silence=1.0)
+        got = r.choices[0].message.content, st["backups"], st["timeouts"]
+        assert got == want, (got, want)
     print("ok đọc theo stream")
 
-    llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
+    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0.05)})
     keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
     try:
         await play([err(openai.InternalServerError, 500)] * 2000)
