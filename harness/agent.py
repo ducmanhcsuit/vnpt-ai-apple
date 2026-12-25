@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.8"
+VERSION = "0.2.9"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -139,8 +139,12 @@ def split_new(stdout, label=NEW):
 
 
 def doubtful_write(command, out):
-    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
-    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
+    """Lời nhắc khi lệnh vừa gửi POST mà kết quả in ra không đáng tin, hoặc None; tin theo và gửi lại sẽ thành ghi trùng.
+    - requests tự đi theo chuyển trang và bỏ cookie đặt trong headers: trang sau báo 401 dù lần ghi đã thành công.
+    - curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang đó thường báo lỗi dù lần ghi đã thành công."""
+    if re.search(r"\bcurl\b", command) and re.search(r"(-X|--request)[\s=]*['\"]?POST\b", command) \
+            and re.search(r"\s(--location|-[a-zA-Z]*L[a-zA-Z]*)(?=\s|$)", command):
+        return prompts.DOUBTFUL_CURL
     if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
         return prompts.DOUBTFUL
     return None

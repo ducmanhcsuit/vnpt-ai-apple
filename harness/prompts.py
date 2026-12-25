@@ -15,7 +15,7 @@ CÔNG CỤ TRONG CONTAINER
 - PDF: thử `pdftotext -layout f.pdf -`. Nếu ra rỗng, thiếu, hoặc trang có dấu, chữ ký, bảng dạng ảnh thì dùng view_image với từng trang. Chữ nhỏ thì dùng crop để phóng to (pixel trên ảnh đầy đủ).
 - Excel: sửa bằng openpyxl trên bản gốc rồi lưu sang đích để giữ nguyên định dạng và ô khác. Kiểm tra kiểu dữ liệu thật của ô (số, chuỗi, ngày). Giá trị công thức đọc bằng data_only=True.
 - Web app: gửi cookie phiên trong mọi request, ví dụ `curl -s -H "Cookie: $(cat /app/.session)" URL` (không dùng `curl -b FILE`). Đọc HTML để tìm link, phân trang, bộ lọc và form (action, tên trường, giá trị option, trường ẩn), rồi gửi đúng form đó. Duyệt HẾT các trang danh sách.
-- Gửi form bằng Python thì truyền cookie qua tham số cookies, ví dụ `requests.post(URL, data=..., cookies={"session": "<giá trị sau dấu =>"}, allow_redirects=False)`; mã 302 hoặc 303 thường là đã ghi xong. Đừng đặt cookie trong headers: requests làm rơi nó khi chuyển trang và báo 401 dù đã ghi.
+- Gửi form bằng Python thì truyền cookie qua tham số cookies, ví dụ `requests.post(URL, data=..., cookies={"session": "<giá trị sau dấu =>"}, allow_redirects=False)`; mã 302 hoặc 303 thường là đã ghi xong. Đừng đặt cookie trong headers: requests làm rơi nó khi chuyển trang và báo 401 dù đã ghi. Gửi form bằng curl thì dùng `-i -d ...`, không thêm `-X POST` hay `-L`: curl sẽ gửi lại POST tới trang chuyển tiếp và báo lỗi dù đã ghi.
 - Viết script dài vào file bằng heredoc rồi chạy. In gọn những gì cần xem.
 
 LƯU Ý
@@ -23,6 +23,7 @@ LƯU Ý
 - Không sửa, xóa file nguồn. File tạm (chữ trích từ PDF, ảnh cắt, script) chỉ ghi vào /tmp, không ghi vào thư mục tài liệu nguồn.
 - Chỉ lấy dữ liệu qua những đường mà đề nêu, kể cả lúc kiểm tra lại. Không lục mã nguồn, tiến trình, cổng mạng, cơ sở dữ liệu hay file nội bộ của phần mềm, web app hoặc công cụ. Trên web app chỉ mở link và form có trên trang, không đoán URL.
 - Ghi đúng tên file, tên khóa, kiểu dữ liệu, định dạng ngày và số như đề nêu. Danh sách rỗng ghi [].
+- Nội dung tiếng Việt gửi đi hoặc ghi ra (thư, ghi chú, file) phải viết đủ dấu, kể cả khi viết trong script. Dòng, nhãn hay mẫu câu đề cho sẵn thì chép nguyên văn từng chữ, chỉ thay phần trong dấu <...>.
 - Kết quả cũ có thể bị lược khỏi hội thoại: ghi các dữ kiện quan trọng vào nội dung trả lời ngay khi đọc được.
 - Mỗi lượt nên gộp nhiều việc đọc vào một lệnh. Thời gian có hạn: khoảng 9 phút cho cả nhiệm vụ.
 - Nếu đề cần file kết quả, hãy ghi bản đầu tiên ngay khi có đủ dữ liệu, rồi kiểm tra và sửa."""
@@ -65,6 +66,8 @@ EMPTY = ("[Harness] {files} có giá trị rỗng (null hoặc \"\"). Nếu đ�
          "xem lại dòng dữ liệu gốc tương ứng, sửa script rồi chạy lại, và kiểm tra lại cả những mục khác do script đó tính.")
 DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là chưa ghi: có thể đã ghi xong rồi mới rơi cookie lúc chuyển trang. "
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
+DOUBTFUL_CURL = ("[Harness] `curl -X POST -L` gửi lại POST tới trang chuyển tiếp, nên trang vừa in ra KHÔNG cho biết lần ghi có thành công hay không. "
+                 "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu. Lần sau bỏ -X POST và -L, dùng -i để thấy mã 303.")
 HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
 HALF = "[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây. Nếu đã đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), việc kiểm tra lại để sau cùng."
 DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây, mà /app/output CHƯA có file nào. Ngừng đọc thêm tài liệu phụ và ngừng xử lý lại ảnh. "
