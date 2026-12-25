@@ -9,6 +9,7 @@ import os
 import re
 import shlex
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.5"
+VERSION = "0.3.0"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -28,6 +29,8 @@ MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
 PUT_HELPER = f"echo {base64.b64encode(gui_helper.CODE.encode()).decode()} | base64 -d > {HELPER}"
 PACKAGES = "openpyxl pillow requests beautifulsoup4"      # ít gói, không biên dịch .pyc: đỡ ghi đĩa khi chạy song song
+WHEELS = Path(__file__).with_name("wheels")     # mang theo vì môi trường task của vòng 2 không có mạng (mục 6.2 tài liệu nộp bài)
+WHEELS_IN = "/tmp/.harness_wheels"
 
 NUM = {"type": "number"}
 
@@ -114,6 +117,37 @@ def as_list(v):
     return v or None
 
 
+SNAPSHOT, NEW, BLANK = "/tmp/.vnpt_files", "@@NEW@@", "@@BLANK@@"
+BLANK_VALUE = r'(^|[:,[])[[:space:]]*(null|NaN|"")[[:space:]]*([],}]|$)'       # giá trị rỗng trong file JSON
+
+
+def snapshot(root="/app", snap=SNAPSHOT):
+    """Lệnh ghi lại danh sách tệp có sẵn trong root, trừ thư mục kết quả."""
+    return f"find {root} -path {root}/output -prune -o -type f -print > {snap}"
+
+
+def watched(command, root="/app", snap=SNAPSHOT):
+    """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả và các file JSON kết quả có giá trị rỗng.
+    Giữ nguyên mã thoát của command."""
+    return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
+            f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; "
+            f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; exit $rc")
+
+
+def split_new(stdout, label=NEW):
+    """Tách kết quả của watched thành (phần còn lại, danh sách tệp mang nhãn label)."""
+    mark = re.compile(rf"\n?^{label}(.*)\n?", re.M)
+    return mark.sub("", stdout or ""), mark.findall(stdout or "")
+
+
+def doubtful_write(command, out):
+    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
+    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
+    if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
+        return prompts.DOUBTFUL
+    return None
+
+
 def clip(text, limit=MAX_OUT):
     if len(text) <= limit:
         return text
@@ -145,6 +179,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
     def name():
@@ -155,14 +190,21 @@ class VnptAgent(BaseAgent):
 
     async def setup(self, environment):
         """Cài thư viện Python và file trợ giúp. Lỗi ở đây không làm hỏng lượt: model vẫn tự xoay xở được."""
-        pip = (f"python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null || "
-               f"timeout 100 python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore {PACKAGES}")
-        for cmd, limit in ((PUT_HELPER, 30), (pip, 120), (pip, 120)):
+        have = "python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null"
+        pip = "python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore"
+        try:
+            await environment.upload_dir(WHEELS, WHEELS_IN)
+        except Exception as e:
+            self.logger.warning("setup: không đưa được gói cài sẵn vào: %s", e)
+        local = f"{have} || timeout 60 {pip} --no-index --find-links {WHEELS_IN} {PACKAGES}; rc=$?; rm -rf {WHEELS_IN}; exit $rc"
+        # dự phòng khi gói mang theo không hợp với image: tải từ mạng, không có mạng thì bỏ cuộc nhanh
+        net = f"{have} || timeout 60 {pip} --retries 1 --timeout 8 {PACKAGES}"
+        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (local, 75), (net, 75)):
             try:
                 r = await environment.exec(cmd, timeout_sec=limit)
                 if r.return_code:
                     self.logger.warning("setup: %s", ((r.stdout or "") + (r.stderr or ""))[-300:])
-                elif cmd == pip:
+                elif cmd == local:
                     break
             except Exception as e:
                 self.logger.warning("setup: %s", e)
@@ -171,9 +213,21 @@ class VnptAgent(BaseAgent):
     async def shell(self, env, command, timeout_sec=60):
         limit = int(max(3, min(180, float(timeout_sec or 60), self.deadline - time.monotonic() - 5)))
         extra = {"DISPLAY": self.gui["display"]} if self.gui and "display" in self.gui else None
-        r = await env.exec(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}", env=extra, timeout_sec=limit + 10)
-        out = "\n".join(s.rstrip() for s in (r.stdout, r.stderr) if s and s.strip())
+        r = await env.exec(watched(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
+        stdout, self.stray = split_new(r.stdout)
+        stdout, self.blank = split_new(stdout, BLANK)
+        if re.search(r'null|rỗng|để trống|""', unicodedata.normalize("NFC", self.instruction), re.I):
+            self.blank = []       # đề có nói tới giá trị rỗng: model tự quyết
+        out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
         note = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
+        fresh = [p for p in self.stray if p not in self.told]
+        self.told.update(fresh)
+        note += "\n" + prompts.STRAY.format(files=", ".join(fresh)) if fresh else ""
+        empty = [p for p in self.blank if (BLANK, p) not in self.told]
+        self.told.update((BLANK, p) for p in empty)
+        note += "\n" + prompts.EMPTY.format(files=", ".join(empty)) if empty else ""
+        doubt = doubtful_write(command, out)
+        note += "\n" + doubt if doubt else ""
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + note
 
     async def helper(self, env, req):
@@ -243,6 +297,7 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
+        self.stray, self.blank, self.told = [], [], set()
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -271,7 +326,7 @@ class VnptAgent(BaseAgent):
                     messages.append({"role": "user", "content": remind.format(left=int(left))})
             history.compact(messages, used, BUDGET)
             try:
-                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice, quick=bool(self.gui))
+                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice)
             except ContextTooLong as e:
                 self.logger.warning("ngữ cảnh quá dài: %s", e)
                 if len(messages) <= 3:
@@ -282,9 +337,9 @@ class VnptAgent(BaseAgent):
             except asyncio.TimeoutError:
                 break
             except Exception as e:
-                # Gateway hỏng khi bài chưa xong: để lỗi nổi lên, track2 chạy lại lượt trong môi trường mới.
-                # Các lỗi khác không được chạy lại, nên giữ phần đã làm.
-                if type(e) in INFRA and not verified:
+                # Gateway hỏng ngay từ đầu, chưa làm được gì: để lỗi nổi lên, vòng 1 track2 sẽ chạy lại lượt.
+                # Đã làm được một phần thì giữ lại và kết thúc êm: vòng 2 BTC không chạy lại (mục 6.3 tài liệu nộp bài).
+                if type(e) in INFRA and not self.llm.answered:
                     raise
                 self.logger.error("dừng sớm: %s: %s", type(e).__name__, str(e)[:300])
                 break
@@ -312,6 +367,10 @@ class VnptAgent(BaseAgent):
                         out = "Hãy xem kết quả các công cụ khác trước, rồi gọi finish riêng."
                     elif not verified and self.deadline - time.monotonic() > HURRY_AT:
                         verified, out = True, (prompts.VERIFY_GUI if self.gui else prompts.VERIFY).format(instruction=instruction)
+                        if self.stray:
+                            out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
+                        if self.blank:
+                            out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
                     else:
                         out, done = "OK", True
                 else:
