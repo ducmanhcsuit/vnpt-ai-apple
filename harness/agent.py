@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.8"
+VERSION = "0.3.0"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -337,9 +337,9 @@ class VnptAgent(BaseAgent):
             except asyncio.TimeoutError:
                 break
             except Exception as e:
-                # Gateway hỏng khi bài chưa xong: để lỗi nổi lên, track2 chạy lại lượt trong môi trường mới.
-                # Các lỗi khác không được chạy lại, nên giữ phần đã làm.
-                if type(e) in INFRA and not verified:
+                # Gateway hỏng ngay từ đầu, chưa làm được gì: để lỗi nổi lên, vòng 1 track2 sẽ chạy lại lượt.
+                # Đã làm được một phần thì giữ lại và kết thúc êm: vòng 2 BTC không chạy lại (mục 6.3 tài liệu nộp bài).
+                if type(e) in INFRA and not self.llm.answered:
                     raise
                 self.logger.error("dừng sớm: %s: %s", type(e).__name__, str(e)[:300])
                 break

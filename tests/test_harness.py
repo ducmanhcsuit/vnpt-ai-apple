@@ -212,6 +212,9 @@ async def main():
             raise SystemExit("429 ngay từ đầu tới hết giờ thì vẫn phải nổi lỗi")
         except openai.RateLimitError:
             print("ok 429 cuối giờ")
+        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.InternalServerError, 500)] * 2000)
+        assert ctx.metadata["steps"] == 1, "5xx tới hết giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
+        print("ok gateway hỏng giữa chừng: giữ phần đã làm")
     finally:
         agent.TIME_LIMIT = keep; llm.asyncio = asyncio
 
