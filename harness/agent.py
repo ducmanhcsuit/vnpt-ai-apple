@@ -19,9 +19,10 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
+ASK_AT = 30               # còn hơn chừng này giây mới hỏi lại về thao tác chưa làm: đủ cho một lần gọi model
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
@@ -95,6 +96,10 @@ def out_of_scope(command, instruction, gui=None):
     return None
 
 
+# Dấu hiệu lệnh có ghi lên web app (gửi form). Thà nhận nhầm là đã ghi còn hơn nhắc oan.
+WRITES = re.compile(r"\.(?:post|put|patch|delete)\(|\bRequest\([^\n]*\bdata\s*=|\burlopen\([^\n]*\bdata\s*=|\bcurl\b(?:\\\n|[^\n|;])*\s(?:--data|--form|--request|-[a-zA-Z]*[dFX])")
+
+
 BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
 
 
@@ -141,8 +146,12 @@ def split_new(stdout, label=NEW):
 
 
 def doubtful_write(command, out):
-    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
-    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
+    """Lời nhắc khi lệnh vừa gửi POST mà kết quả in ra không đáng tin, hoặc None; tin theo và gửi lại sẽ thành ghi trùng.
+    - requests tự đi theo chuyển trang và bỏ cookie đặt trong headers: trang sau báo 401 dù lần ghi đã thành công.
+    - curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang đó thường báo lỗi dù lần ghi đã thành công."""
+    if re.search(r"\bcurl\b", command) and re.search(r"(-X|--request)[\s=]*['\"]?POST\b", command) \
+            and re.search(r"\s(--location|-[a-zA-Z]*L[a-zA-Z]*)(?=\s|$)", command):
+        return prompts.DOUBTFUL_CURL
     if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
         return prompts.DOUBTFUL
     return None
@@ -179,6 +188,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    wrote = False             # đã có lệnh nào gửi dữ liệu lên web app chưa
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
@@ -252,6 +262,7 @@ class VnptAgent(BaseAgent):
                 reason = out_of_scope(str(args["command"]), self.instruction, self.gui)
                 if reason:
                     return "Harness từ chối, lệnh CHƯA chạy: " + reason
+                self.wrote = self.wrote or bool(WRITES.search(str(args["command"])))
                 return await self.shell(env, str(args["command"]), args.get("timeout_sec"))
             if name == "view_image":
                 return await self.helper(env, {"op": "view", "path": str(args["path"]), "page": args.get("page"), "crop": as_list(args.get("crop"))})
@@ -297,7 +308,8 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.blank, self.told = [], [], set()
+        self.stray, self.blank, self.told, self.wrote = [], [], set(), False
+        web = not self.gui and bool(HOST.search(instruction))
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -311,7 +323,7 @@ class VnptAgent(BaseAgent):
         self.traj.add("system", system)
         self.traj.add("user", instruction)
 
-        used, verified, hurried, halfway, idle, choice = 0, False, False, False, 0, "auto"
+        used, verified, hurried, halfway, asked, idle, choice = 0, False, False, False, False, 0, "auto"
         for _ in range(MAX_STEPS):
             left = self.deadline - time.monotonic()
             if left < 12:
@@ -371,6 +383,10 @@ class VnptAgent(BaseAgent):
                             out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
                         if self.blank:
                             out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
+                        if web and not self.wrote:
+                            asked, out = True, out + "\n" + prompts.UNTOUCHED
+                    elif not (verified or asked) and (self.gui or web and not self.wrote) and self.deadline - time.monotonic() > ASK_AT:
+                        asked, out = True, prompts.UNTOUCHED      # hết giờ tự kiểm: hỏi đúng một câu trước khi cho kết thúc
                     else:
                         out, done = "OK", True
                 else:

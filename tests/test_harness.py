@@ -252,6 +252,23 @@ async def main():
     du = await reminders(100.0, de, "/app/output/a"); assert len(du) == 1 and "CHƯA có file" not in du[0], du
     print("ok nhắc ghi bản nháp")
 
+    # báo xong khi đề có phần mềm mà chưa ghi gì lên đó: hỏi lại đúng một lần; đã gửi form, đề không có web, hoặc quá gấp thì không hỏi
+    web, gui = "Xử lý tại http://shop.local:8080/admin", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"
+    post, get = ("run_shell", {"command": "curl -s -d a=1 http://shop.local:8080/x"}), ("run_shell", {"command": "curl -s http://shop.local:8080/x"})
+    async def untouched(limit, instruction, *calls):
+        agent.TIME_LIMIT = limit
+        try: _, _, seen, t = await play([reply(None, c) for c in calls] + [reply(None, fin)] * 3, instruction)
+        finally: agent.TIME_LIMIT = keep
+        for s in seen: paired(s["messages"])
+        said = [r["content"] for s in t["steps"] for r in (s.get("observation") or {}).get("results", [])]
+        return sum("KHÔNG thay cho thao tác" in x for x in said), sum(x == "OK" for x in said), len(seen)
+    for limit, de, calls, want in ((500.0, web, [get], (1, 1, 3)), (500.0, web, [get, post], (0, 1, 4)), (500.0, "Ghi /app/output/a", [get], (0, 1, 3)), (500.0, gui, [], (0, 1, 2)),
+                                   (100.0, web, [get], (1, 1, 3)), (100.0, web, [post], (0, 1, 2)), (100.0, gui, [], (1, 1, 2)), (29.0, gui, [], (0, 1, 1))):
+        got = await untouched(limit, de, *calls); assert got == want, (limit, de, got, want)
+    for c in ("requests.post(U, data=p)", "curl -sX POST u", "curl -s --data-urlencode a=1 u", "curl -F f=@a u", "s.put(u)", "curl -s u \\\n  -d a=1", "urllib.request.Request(u, data=b)"): assert agent.WRITES.search(c), c
+    for c in ("curl -s -H 'Cookie: a' u -o t.html", "requests.get(u, cookies=c)", "curl -sf u | cut -d: -f1", "data = json.load(f)"): assert not agent.WRITES.search(c), c
+    print("ok hỏi lại khi chưa thao tác")
+
     img = {"type": "image_url", "image_url": {"url": "data:x"}}
     ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
     for i in range(30):
@@ -411,6 +428,11 @@ async def main():
     assert "xem lại" in agent.doubtful_write("s = requests.Session()\ns.post(u)", "gửi M-1: 401")
     for cmd, out in ((post, "303"), (post, "tổng 14010 đ"), ("python3 -c 'requests.get(u)'", "401"), ("curl -X POST u", "HTTP/1.0 401"), ("ls", "401")):
         assert not agent.doubtful_write(cmd, out), (cmd, out)
+    # curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang lỗi in ra không có nghĩa là chưa ghi
+    for cmd in ('curl -s "u/new" -X POST -d "a=1&b=2" -L | head', "curl -sL -XPOST -d a=1 u", "curl --request POST --location u -d a=1"):
+        assert "xem lại" in (agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>") or ""), cmd
+    for cmd in ("curl -s -X POST -d a=1 u", "curl -sL u", "curl -s -L -d a=1 u", 'curl -X POST -H "X-Loai: L" -d a=1 u', "ls -L"):
+        assert not agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>"), cmd
     print("ok nhắc 401 sau khi ghi")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
     print("TẤT CẢ ĐẠT")
