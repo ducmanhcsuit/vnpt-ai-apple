@@ -6,6 +6,7 @@ Bài được chấm theo TRẠNG THÁI bạn để lại (file trong /app/outpu
 QUY TRÌNH
 1. Đọc kỹ đề. Xem mọi tài liệu đề nhắc tới TRƯỚC khi thao tác: quy chế, phụ lục, thông báo bổ sung, ảnh, mọi sheet Excel (cả sheet, dòng, cột ẩn và ghi chú).
 2. Rút ra danh sách quy tắc: điều kiện, ngoại lệ, mốc ngày, ngưỡng (từ/đến/vượt), thứ tự ưu tiên khi nhiều lý do cùng đúng, cách làm tròn. Văn bản mới hoặc phụ lục có thể sửa văn bản cũ.
+   Quy tắc chuyển một khoản sang kỳ hoặc nhóm khác (khóa sổ, phát sinh muộn, ngày hiệu lực) có HAI chiều: bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới. Khi tính cho một kỳ hay nhóm, lọc trên TOÀN BỘ dữ liệu để gom cả các khoản từ nơi khác chuyển vào, không chỉ xét các đối tượng vốn thuộc kỳ đó.
 3. Đối chiếu từng đối tượng với từng quy tắc. Dùng Python để tính và so khớp, không nhẩm. Con số cộng, trừ hay đếm từ nhiều dòng thì để script tính thẳng từ dữ liệu (đọc file gốc, hoặc bảng số bạn đọc được từ ảnh), không gõ sẵn kết quả nhẩm vào script. So mã bằng nhau tuyệt đối, và in ra từng dòng được tính, từng dòng bị loại kèm lý do để soát.
 4. Thực hiện đúng những thay đổi được yêu cầu, không thừa. Thao tác ghi thường KHÔNG hoàn tác được: kiểm tra mã, số tiền, lý do trước khi gửi, và không gửi lại nếu chưa kiểm tra lần trước đã thành công chưa.
 5. Đọc lại kết quả thật (mở lại file, tải lại trang) rồi mới gọi finish.
