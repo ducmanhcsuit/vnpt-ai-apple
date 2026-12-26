@@ -1,8 +1,12 @@
 # Tiến độ (cập nhật 26/12/2026)
 
-## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, test offline đạt, CHƯA đo trên gateway (26/12/2026)
+## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, test offline đạt, CHƯA đo trên gateway (27/12/2026)
 
-Nhánh `harness-0.3.6`, tách từ 0.3.5, xem QD-012 trong [quyet-dinh.md](quyet-dinh.md). Nguồn lỗi: run `20261226-1815-bien-the-h035` (8/12). Dải tên tệp dưới ảnh đã chạy thử bằng ImageMagick thật trong image môi trường của BTC. Việc tiếp theo: đo `bien-the` 4 task × 3 lần, so với 9/12 của 0.3.2 và 8/12 của 0.3.5, rồi `dev` và `holdout`.
+Nhánh `harness-0.3.7`, tách từ 0.3.6, xem QD-013 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: đo khi gateway bớt nghẽn, xen kẽ với bản mốc để hai bản chịu cùng tình trạng gateway, rồi `dev` và `holdout`.
+
+## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, đo `bien-the` 9/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.6`, tách từ 0.3.5, xem QD-012 trong [quyet-dinh.md](quyet-dinh.md). Nguồn lỗi: run `20261226-1815-bien-the-h035` (8/12). Dải tên tệp dưới ảnh đã chạy thử bằng ImageMagick thật trong image môi trường của BTC. Đo `bien-the`: 9/12 (0.3.2 được 9/12, 0.3.5 được 8/12), cả ba lượt sai đều hết giờ khi gateway nghẽn (`20261227-0113-bien-the-h036`).
 
 ## Harness 0.3.5: đã gộp `main` với 0.3.4, đo `bien-the` 8/12, chưa giữ (26/12/2026)
 

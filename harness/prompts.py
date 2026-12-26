@@ -86,4 +86,5 @@ DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} gi�
 HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
                "đúng tên file và định dạng, rồi gọi finish.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
+IMAGE_ELIDED = "[Ảnh cũ đã được lược bớt. Những gì bạn ghi lại khi đọc vẫn còn trong các lượt trả lời và tham số note phía trên: dùng luôn, chỉ xem lại ảnh khi ghi chú thiếu.]"
 NOTED = "[Ghi chú khi đọc ảnh] "

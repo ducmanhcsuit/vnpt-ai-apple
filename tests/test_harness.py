@@ -279,6 +279,14 @@ async def main():
     for m in ms:
         for c in m.get("tool_calls") or []: json.loads(c["function"]["arguments"])
     history.emergency(ms); paired(ms); assert len(ms) <= 14 and ms[1]["content"] == "đề" and ms[3]["role"] == "assistant"
+    assert "Ghi chú của bạn" not in ms[2]["content"], "không có ghi chú thì không thêm gì"
+    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
+    for i in range(20):
+        ms += [{"role": "assistant", "content": f"quy tắc {i}: giảm {i}%", "tool_calls": [{"id": f"e{i}", "function": {"name": "view_image", "arguments": json.dumps({"path": "a", "note": f"bảng {i}."})}}]},
+               {"role": "tool", "tool_call_id": f"e{i}", "content": "z" * 900}]
+    history.emergency(ms); paired(ms); còn = history.notes_of(ms) + ms[2]["content"]
+    assert len(ms) <= 14 and all(f"quy tắc {i}: giảm {i}%" in còn and f"bảng {i}." in còn for i in range(20)), "vượt ngữ cảnh vẫn giữ ghi chú"
+    assert ms[1]["content"] == "đề" and len(history.clip("a" * 50000)) < 6100
     print("ok lược hội thoại")
     # công cụ gui: mảng gửi dạng chuỗi, nhiều ảnh trong một kết quả, ghi chú còn lại sau khi ảnh bị xóa
     assert agent.as_list('[{"type": "shot"}], "zoom": 1}') == [{"type": "shot"}] and agent.as_list([]) is None and agent.as_list("[1,2]") == [1, 2]
@@ -318,11 +326,14 @@ async def main():
             return ExecResult(stdout="ket qua", stderr="", return_code=0)
     xem = ("view_image", {"path": "/a.png"})
     _, _, seen, _ = await play([reply(None, xem, think="chưa xem gì"), reply(None, *[xem] * 13, think="ngưỡng là 37 triệu"), reply("Tôi ghi: hạn mức áp dụng là 52 triệu đồng cho nhóm B", xem, think="suy luận thừa"),
-                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, fin, think="sau lệnh shell"), reply(None, fin)], env=ViewEnv())
+                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, xem, think="sau lệnh shell"),
+                                reply(None, ("run_shell", {"command": "ls"}), think="đầu " + "a" * 2500 + " 40 x 526.000 " + "b" * 2500), reply(None, fin), reply(None, fin)], env=ViewEnv())
     ms = seen[-1]["messages"]; nói = [m["content"] for m in ms if m["role"] == "assistant"]; paired(ms)
-    assert history.ELIDED in json.dumps(ms, ensure_ascii=False), "ảnh đầu phải bị lược"
+    cũ = [history.text_of(m) for m in ms if m["role"] == "tool" and "lược bớt" in history.text_of(m)]
+    assert cũ and all(history.IMAGE_ELIDED in x and history.ELIDED not in x for x in cũ), "ảnh đầu phải bị lược, kèm lời chỉ tới ghi chú"
     assert nói[0] == "" and "ngưỡng là 37 triệu" in nói[1] and nói[2].startswith("Tôi ghi") and "suy luận thừa" not in nói[2], nói
-    assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    assert len(nói[3]) < 6100 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú rất dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    assert "40 x 526.000" in nói[5], "phép tính ở giữa ghi chú phải còn"
     print("ok giữ ghi chú đọc ảnh")
 
     # xem nhiều ảnh một lượt: ảnh được in tên tệp, và nhắc ghi lại theo từng tệp đúng một lần; xem một ảnh thì không

@@ -69,3 +69,9 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: run `20261226-1815-bien-the-h035`, E9 3 lượt và E1 1 lượt. Có lượt xem 5 ảnh cùng lúc rồi chép nội dung lệch đi một tệp, và ghi kết quả cho tệp chưa hề xem. Có lượt tạo bản ghi trống để dò form rồi tạo lại, lỗi này gặp lần thứ hai
 - **Quyết định / Kết quả**: Khi model xem từ hai ảnh trong một lượt, harness in tên tệp ở dải vàng dưới mỗi ảnh, liệt kê tệp vừa xem và tệp chưa xem được, và yêu cầu ghi mỗi tệp một dòng dữ kiện trước khi tính. Khi cần biết form, harness yêu cầu chỉ mở trang để đọc; đã tạo bản ghi thì làm tiếp trên chính nó
 - **Lý do**: dải nằm dưới ảnh để tọa độ phóng to không đổi; xem một ảnh thì không gắn. Quy tắc về form chỉ là lời nhắc trong prompt, harness không chặn được. Đọc nhầm nội dung của một ảnh đúng tên thì bản này không sửa
+
+### QD-013 · 27/12 · Bản 0.3.7: giữ trọn ghi chú đọc ảnh khi lược hội thoại
+- **Trạng thái**: tạm chọn, chưa đo trên gateway
+- **Bối cảnh**: run `20261227-0113-bien-the-h036` (9/12). Một lượt đã tính đúng mức giảm giá trong ghi chú đọc ảnh, nhưng harness cắt ghi chú còn 1.500 ký tự và bỏ khúc giữa, nên lần tính sau quên mức giảm. Dòng báo "đã được lược bớt" đặt ở chỗ ảnh cũ còn làm model tưởng ghi chú cũng mất và tốn một lượt dựng lại quy tắc
+- **Quyết định / Kết quả**: Khi lược ảnh cũ, harness giữ ghi chú đọc ảnh tới 6.000 ký tự và nói rõ ghi chú vẫn còn ở phía trên. Khi vượt ngữ cảnh phải bỏ các bước cũ, harness gom ghi chú của model lại thay vì bỏ hết
+- **Lý do**: trong 36 lượt `bien-the`, 38 trên 216 ghi chú dài hơn 1.500 ký tự, chỉ 2 dài hơn 6.000. Mỗi lượt thêm trung bình khoảng 2.300 ký tự vào hội thoại. Bản này không giúp lượt hết giờ do gateway nghẽn
