@@ -325,6 +325,23 @@ async def main():
     assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
     print("ok giữ ghi chú đọc ảnh")
 
+    # xem nhiều ảnh một lượt: ảnh được in tên tệp, và nhắc ghi lại theo từng tệp đúng một lần; xem một ảnh thì không
+    class ManyEnv(Env):
+        async def exec(self, command, **kw):
+            if "test -s" not in command: return ExecResult(stdout="ket qua", stderr="", return_code=0)
+            req = json.loads(base64.b64decode(command.split()[-1])); self.cmds.append(req)
+            miss = "mat" in req["path"]
+            return ExecResult(stdout="@@H@@" + json.dumps({"done": 0, "images": [] if miss else [{"mime": "image/png", "data": "QUJD", "label": "a"}],
+                                                           **({"error": "không thấy file"} if miss else {})}), stderr="", return_code=0)
+    def look(*paths): return [("view_image", {"path": x, "note": "n"}) for x in paths]
+    for paths, tag, want in ((["/w/a1.png", "/w/a2.png"], True, "Vừa xem: a1.png, a2.png."), (["/w/a1.png", "/w/mat.png"], True, "CHƯA xem được: mat.png."),
+                             (["/w/mat.png", "/w/a2.png"], True, "CHƯA xem được: mat.png."), (["/w/a1.png"], False, None), (["/w/mat1.png", "/w/mat2.png"], True, None)):
+        env = ManyEnv(); _, _, sent, _ = await play([reply(None, *look(*paths)), reply(None, fin), reply(None, fin)], env=env)
+        ms = sent[-1]["messages"]; tools = [json.dumps(m["content"], ensure_ascii=False) for m in ms if m["role"] == "tool"][:len(paths)]; paired(ms)
+        assert [r["tag"] for r in env.cmds] == [tag] * len(paths), env.cmds
+        assert sum("Vừa xem" in x for x in tools) == (want is not None) and (want is None or want in tools[-1]), (paths, tools)
+    print("ok nhắc ghi lại khi xem nhiều ảnh")
+
     # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
     box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"
     for name, body in (("identify", "echo 1280 800"), ("import", 'for a; do f=$a; done; echo x > "$f"'), ("convert", 'for a; do f=${a#png8:}; done; echo x > "$f"'),

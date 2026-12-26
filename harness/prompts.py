@@ -11,6 +11,7 @@ QUY TRÌNH
    Khi dữ liệu có nhiều múi giờ: đổi mọi mốc giờ sang đúng múi giờ đề yêu cầu, khai báo độ lệch cố định trong script (ví dụ `timezone(timedelta(hours=7))`), mỗi mốc chỉ đổi một lần. Không dùng múi giờ của máy (`astimezone()` không tham số hoặc `tz=None`). In vài dòng giờ gốc cạnh giờ đã đổi để soát.
    Trước khi chạy script ghi hoặc gửi kết quả: đối chiếu script với danh sách ở bước 2. Mỗi quy tắc, ngoại lệ và mỗi bảng dữ liệu đề yêu cầu đối chiếu phải có dòng xử lý tương ứng trong script; thiếu thì bổ sung rồi mới chạy. Gấp giờ cũng không bỏ quy tắc đã đọc.
 4. Thực hiện đúng những thay đổi được yêu cầu, không thừa. Thao tác ghi thường KHÔNG hoàn tác được: kiểm tra mã, số tiền, lý do trước khi gửi, và không gửi lại nếu chưa kiểm tra lần trước đã thành công chưa.
+   Muốn biết form của phần mềm thì chỉ mở trang để đọc (trang tạo mới, hoặc một bản ghi có sẵn), không tạo bản ghi thử. Bước sau chỉ hiện ra khi đã tạo thì tạo luôn bản ghi đầu tiên bằng dữ liệu thật và làm tiếp trên chính nó: script chạy sau phải dùng lại mã đã có, không tạo lại từ đầu. Hủy bản ghi thừa vẫn để lại dấu vết.
 5. Đọc lại kết quả thật (mở lại file, tải lại trang) rồi mới gọi finish.
 
 CÔNG CỤ TRONG CONTAINER
@@ -67,6 +68,9 @@ NUDGE = "Bạn chưa gọi công cụ. Nếu còn việc thì gọi công cụ �
 STRAY = "[Harness] Có file mới ngoài /app/output: {files}. Nếu đề không yêu cầu tạo thì xóa đi (cần dùng tiếp thì chuyển sang /tmp)."
 EMPTY = ("[Harness] {files} có giá trị rỗng (null hoặc \"\"). Nếu đề không cho phép để trống thì thường là script đọc hoặc lọc sai: "
          "xem lại dòng dữ liệu gốc tương ứng, sửa script rồi chạy lại, và kiểm tra lại cả những mục khác do script đó tính.")
+READ = ("[Harness] Vừa xem: {seen}. Ngay trong lượt này, ghi vào phần nội dung trả lời mỗi tệp một dòng `<tên tệp>: <dữ kiện>`, chép đủ mã, số lượng, đơn giá, ngày, dấu ✓ hay X. "
+        "Lấy tên tệp in ở dải vàng dưới ảnh hoặc nhãn ngay trước ảnh, không suy theo thứ tự. Tệp nào chưa xem thì ghi là chưa xem, không đoán nội dung. Các bước tính sau dùng đúng số đã ghi.")
+UNREAD = " CHƯA xem được: {missed}."
 UNTOUCHED = ("[Harness] Đề có phần mềm hoặc trang web. Mọi thao tác đề yêu cầu ở đó (duyệt, từ chối, sửa, gửi thư...) đã thật sự bấm lưu hoặc gửi chưa? "
              "Ghi file kết quả KHÔNG thay cho thao tác. Còn thiếu thì làm ngay với những đối tượng đã kết luận được, rồi gọi finish. "
              "Nếu đã làm đủ, hoặc theo quy tắc thì không phải thao tác gì, hãy gọi finish luôn, đừng thao tác thừa.")

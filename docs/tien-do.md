@@ -1,8 +1,12 @@
 # Tiến độ (cập nhật 26/12/2026)
 
-## Harness 0.3.5: đã gộp `main` với 0.3.4, CHƯA đo trên gateway (26/12/2026)
+## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, test offline đạt, CHƯA đo trên gateway (26/12/2026)
 
-Nhánh `harness-0.3.5`, xem QD-011 trong [quyet-dinh.md](quyet-dinh.md). QD-006, QD-008, QD-009 đang nằm ở bản chưa commit của cây chính. Việc tiếp theo: đo `bien-the` 4 task × 3 lần (0.3.2 được 9/12), rồi `dev` và `holdout`.
+Nhánh `harness-0.3.6`, tách từ 0.3.5, xem QD-012 trong [quyet-dinh.md](quyet-dinh.md). Nguồn lỗi: run `20261226-1815-bien-the-h035` (8/12). Dải tên tệp dưới ảnh đã chạy thử bằng ImageMagick thật trong image môi trường của BTC. Việc tiếp theo: đo `bien-the` 4 task × 3 lần, so với 9/12 của 0.3.2 và 8/12 của 0.3.5, rồi `dev` và `holdout`.
+
+## Harness 0.3.5: đã gộp `main` với 0.3.4, đo `bien-the` 8/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.5`, xem QD-011 trong [quyet-dinh.md](quyet-dinh.md). QD-006, QD-008, QD-009 đang nằm ở bản chưa commit của cây chính. Đo `bien-the`: 8/12 (0.3.2 được 9/12), ba lượt sai do đọc nhầm ảnh, một do tạo đơn thử (`20261226-1815-bien-the-h035`).
 
 ## Harness 0.3.4: đã thêm hai quy tắc, test offline đạt, CHƯA đo trên gateway (26/12/2026)
 

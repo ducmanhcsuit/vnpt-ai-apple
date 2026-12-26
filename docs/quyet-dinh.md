@@ -63,3 +63,9 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: `main` và nhánh đo cùng mang tên 0.3.2 nhưng khác cách chờ gateway. `b0004` (89,6 điểm) có bài báo xong khi chưa thao tác trên phần mềm (E5, E7) và bài script bỏ quy tắc đã đọc (E1)
 - **Quyết định / Kết quả**: Giữ request dự phòng (đã chạy đủ 100 bài ở `b0004`), không dùng cách chờ 20 giây (QD-010). Lấy từ `main` phần chống gửi trùng khi `curl -X POST -L`. Khi agent báo xong mà chưa ghi gì lên phần mềm hoặc web đề nêu, harness hỏi lại một lần. Trước khi chạy script ghi kết quả, harness yêu cầu đối chiếu script với danh sách quy tắc
 - **Lý do**: bản này chứa lại hai phần của 0.2.9 mà QD-005 từng để ngoài, vì 0.2.9 + stream đo được 15/24, stream 18/24. Mẫu nhỏ nên chưa rõ có hại thật không: phải đo `bien-the` trước khi nộp. Bài hết giờ khi còn dưới 30 giây thì lời hỏi lại không cứu được
+
+### QD-012 · 26/12 · Bản 0.3.6: gắn tên tệp lên ảnh, bắt ghi lại điều đã đọc, không tạo bản ghi thử
+- **Trạng thái**: tạm chọn, chưa đo trên gateway
+- **Bối cảnh**: run `20261226-1815-bien-the-h035`, E9 3 lượt và E1 1 lượt. Có lượt xem 5 ảnh cùng lúc rồi chép nội dung lệch đi một tệp, và ghi kết quả cho tệp chưa hề xem. Có lượt tạo bản ghi trống để dò form rồi tạo lại, lỗi này gặp lần thứ hai
+- **Quyết định / Kết quả**: Khi model xem từ hai ảnh trong một lượt, harness in tên tệp ở dải vàng dưới mỗi ảnh, liệt kê tệp vừa xem và tệp chưa xem được, và yêu cầu ghi mỗi tệp một dòng dữ kiện trước khi tính. Khi cần biết form, harness yêu cầu chỉ mở trang để đọc; đã tạo bản ghi thì làm tiếp trên chính nó
+- **Lý do**: dải nằm dưới ảnh để tọa độ phóng to không đổi; xem một ảnh thì không gắn. Quy tắc về form chỉ là lời nhắc trong prompt, harness không chặn được. Đọc nhầm nội dung của một ảnh đúng tên thì bản này không sửa
