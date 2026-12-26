@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì

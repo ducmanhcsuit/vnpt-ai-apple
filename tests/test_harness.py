@@ -26,8 +26,8 @@ def reply(content=None, *calls, p=100, think=None):
 
 class Stream:
     """Câu trả lời gửi dần như gateway thật: tham số công cụ bị cắt đôi, usage nằm ở mẩu cuối không có choices.
-    pause: giây nghỉ trước mỗi mẩu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
-    def __init__(self, r, pause=0, cut=None):
+    pause: giây nghỉ trước mỗi mẩu. first: giây nghỉ thêm trước mẩu đầu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
+    def __init__(self, r, pause=0, cut=None, first=0):
         self.closed, m = False, r.choices[0].message
         part = lambda content=None, think=None, calls=None, end=None: NS(id=r.id, usage=None, choices=[NS(finish_reason=end, delta=NS(content=content, reasoning_content=think, tool_calls=calls))])
         out = [part("", m.reasoning_content), part(m.content)]
@@ -36,6 +36,7 @@ class Stream:
             out += [part(calls=[NS(index=i, id=c.id, function=NS(name=c.function.name, arguments=a[:k]))]), part(calls=[NS(index=i, id=None, function=NS(name=None, arguments=a[k:]))])]
         out += [cut] if cut else [part(end=r.choices[0].finish_reason), NS(id=r.id, usage=r.usage, choices=[])]
         async def gen():
+            await SLEEP(first)
             for x in out:
                 await SLEEP(pause)
                 if isinstance(x, Exception): raise x
@@ -175,15 +176,15 @@ async def main():
     print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
 
     # đọc theo stream: chỉ cắt khi im lặng, câu trả lời dài vẫn đang chạy thì chờ tới giới hạn tổng
-    async def ask(*streams, silence=1.5, limits=(20, 20, 20), seconds=30):
-        todo, old = list(streams), (llm.SILENCE, llm.CALL_TIMEOUTS)
+    async def ask(*streams, silence=1.5, first=1.5, limits=(20, 20, 20), seconds=30):
+        todo, old = list(streams), (llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS)
         async def create(**kw):
             assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
             return todo.pop(0)
         m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
-        llm.SILENCE, llm.CALL_TIMEOUTS = silence, limits
+        llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = silence, first, limits
         try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
-        finally: llm.SILENCE, llm.CALL_TIMEOUTS = old
+        finally: llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = old
         assert all(s.closed for s in streams), "stream nào cũng phải được đóng"
         return r, m.stats
     two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
@@ -195,6 +196,9 @@ async def main():
     for bad, want in ((Stream(two, pause=4), (1, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
         r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
     r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
+    r, st = await ask(Stream(two, first=2.5), first=4); assert st["timeouts"] == 0 and st["first_s"] >= 2.5, ("mẩu đầu chậm hơn SILENCE nhưng dưới FIRST thì không cắt", st)
+    r, st = await ask(Stream(two, first=5), Stream(two), first=4); assert st["timeouts"] == 1, ("quá FIRST mà chưa có mẩu nào thì cắt", st)
+    r, st = await ask(Stream(two, pause=2.5), Stream(two), first=4); assert st["timeouts"] == 1, ("sau mẩu đầu vẫn cắt khi lặng quá SILENCE", st)
     print("ok đọc theo stream")
 
     llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
