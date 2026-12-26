@@ -403,6 +403,11 @@ async def main():
     assert "xem lại" in agent.doubtful_write("s = requests.Session()\ns.post(u)", "gửi M-1: 401")
     for cmd, out in ((post, "303"), (post, "tổng 14010 đ"), ("python3 -c 'requests.get(u)'", "401"), ("curl -X POST u", "HTTP/1.0 401"), ("ls", "401")):
         assert not agent.doubtful_write(cmd, out), (cmd, out)
+    # curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang lỗi in ra không có nghĩa là chưa ghi
+    for cmd in ('curl -s "u/new" -X POST -d "a=1&b=2" -L | head', "curl -sL -XPOST -d a=1 u", "curl --request POST --location u -d a=1"):
+        assert "xem lại" in (agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>") or ""), cmd
+    for cmd in ("curl -s -X POST -d a=1 u", "curl -sL u", "curl -s -L -d a=1 u", 'curl -X POST -H "X-Loai: L" -d a=1 u', "ls -L"):
+        assert not agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>"), cmd
     print("ok nhắc 401 sau khi ghi")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
     print("TẤT CẢ ĐẠT")

@@ -21,6 +21,7 @@ Gốc repo cũng là gốc kit BTC (bản `public-100`): mọi lệnh `track2` c
 | `tasks/public/`, `tasks/examples/` | 100 task public (không có bộ chấm); 6 task ví dụ có bộ chấm và lời giải mẫu | BTC, không sửa |
 | `harness/` | Harness, lớp vào là `harness.agent:VnptAgent`. `agent.py`: vòng lặp và công cụ; `llm.py`: gọi model, điều nhịp; `history.py`: lược hội thoại; `prompts.py`: prompt; `gui_helper.py`: thao tác màn hình; `report.py`: tóm tắt job | Đội |
 | `tests/` | Test offline cho harness | Đội |
+| `nop-bai/` | Dockerfile, `submission.json`, README, báo cáo kỹ thuật và script đóng gói vòng 2 | Đội |
 | `eval/` | Script đánh giá: `check_gui.py`, `timing.py`, `show_steps.py`, `rerun_gui.sh` | Đội |
 | `eval/tasks/` | Task của đội, theo định dạng kit BTC: `tu-viet/`, `bien-the/` | Đội |
 | `eval/runs/<run-id>/` | Ghi chú của đội về mỗi run (không commit) | Đội |
@@ -69,6 +70,7 @@ Mỗi lệnh một dòng, skill đọc từ đây. Chạy trong Linux hoặc WSL
 - Xem một run: `.venv/bin/python -m harness.report jobs/<run-id>`; từng bước: `.venv/bin/python eval/show_steps.py jobs/<run-id> <đầu tên task>`; thời gian: `.venv/bin/python eval/timing.py jobs/<run-id>`
 - Batch chính thức (đủ 100 task public): `.venv/bin/track2 batch run --batch-id <mã> --agent-import-path harness.agent:VnptAgent -n 2`; bị đứt thì `.venv/bin/track2 batch resume <mã>`
 - Đóng gói: `.venv/bin/track2 submit pack <mã>` tạo `batch_<mã>.zip` để người dùng tải lên cổng nộp bài
+- Đóng gói vòng 2: `bash nop-bai/dong-goi.sh` (chạy bash trong WSL) tạo `code.zip`, `image.tar.gz` và `sha256.txt` trong `build/nop-bai/`
 
 ## Quy ước
 

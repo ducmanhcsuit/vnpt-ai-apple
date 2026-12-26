@@ -141,8 +141,12 @@ def split_new(stdout, label=NEW):
 
 
 def doubtful_write(command, out):
-    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
-    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
+    """Lời nhắc khi lệnh vừa gửi POST mà kết quả in ra không đáng tin, hoặc None; tin theo và gửi lại sẽ thành ghi trùng.
+    - requests tự đi theo chuyển trang và bỏ cookie đặt trong headers: trang sau báo 401 dù lần ghi đã thành công.
+    - curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang đó thường báo lỗi dù lần ghi đã thành công."""
+    if re.search(r"\bcurl\b", command) and re.search(r"(-X|--request)[\s=]*['\"]?POST\b", command) \
+            and re.search(r"\s(--location|-[a-zA-Z]*L[a-zA-Z]*)(?=\s|$)", command):
+        return prompts.DOUBTFUL_CURL
     if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
         return prompts.DOUBTFUL
     return None

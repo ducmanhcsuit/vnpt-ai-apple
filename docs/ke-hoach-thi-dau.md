@@ -129,7 +129,7 @@ Bảng phân loại lỗi dùng thống nhất:
 
 - Chỉ áp dụng tối ưu **không làm giảm accuracy trên hold-out**: rút gọn observation (cắt output shell dài, dùng accessibility tree thay screenshot khi đủ), nén lịch sử cũ, dùng model nhỏ/rẻ cho bước đơn giản.
 - 30/12 chiều: **đóng băng tính năng**. Sau mốc này chỉ sửa lỗi crash.
-- Bắt đầu viết Technical Report (≤5 trang) — **phải xong trong 24 giờ sau khi vòng 1 kết thúc**, nếu không sẽ bị loại.
+- Bắt đầu viết Technical Report (≤5 trang) — **phải xong trước khi nộp ngày 31/12**, vì `bao_cao_ky_thuat.pdf` là thành phần bắt buộc của `code.zip` ([luật chơi](luat-choi-ky-thuat.md)).
 
 #### Giai đoạn 5 – Nộp Private Test (31/12, 00:00 – 23:59)
 
@@ -140,7 +140,7 @@ Bảng phân loại lỗi dùng thống nhất:
 | Chiều | Chỉ nộp lần 2 nếu có bản sửa lỗi đã qua đủ eval |
 | Trước 18:00 | Chốt bản cuối; giữ lần nộp thứ 3 cho sự cố. Nộp sớm có lợi khi hòa điểm |
 
-Checklist đóng gói: image build từ đầu thành công · mọi thư viện cài sẵn trong image (không `pip install` lúc chạy) · API key/gateway lấy từ biến môi trường theo hướng dẫn BTC · không còn đường gọi model ngoài danh sách · source code + tài liệu đủ theo quy định · ZIP đúng cấu trúc, đóng gói bằng CLI của BTC.
+Checklist đóng gói: image build từ đầu thành công · mọi thư viện cài sẵn trong image (không `pip install` lúc chạy) · API key/gateway lấy từ biến môi trường theo hướng dẫn BTC · không còn đường gọi model ngoài danh sách · source code + tài liệu đủ theo quy định · `code.zip` và `image.tar.gz` đúng cấu trúc trong [luật chơi](luat-choi-ky-thuat.md), qua lệnh tự kiểm của BTC · đã thử harness với môi trường task không có mạng.
 
 #### Giai đoạn 6 – Chung kết (04/01 – 07/01/2027)
 

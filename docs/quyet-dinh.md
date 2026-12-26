@@ -33,6 +33,17 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: Khi một con số đến từ cộng, trừ hay đếm nhiều dòng, harness yêu cầu script tính từ dữ liệu gốc và in dòng được tính, dòng bị loại. Khi file JSON kết quả có giá trị rỗng mà đề không nhắc tới giá trị rỗng, harness nhắc ngay sau lệnh vừa ghi. `bien-the` 9/12 → 10/12, 3/3 2/4 → 3/4 (`20261224-1911-bien-the-h028`)
 - **Lý do**: không còn lượt nào fail vì E10, không task nào giảm. Mẫu nhỏ, chưa đo `dev`/`holdout`; lời nhắc mới kích hoạt một lần, ở một bản nháp để trống mã
 
+### QD-004 · 25/12 · Bài GUI nhiều đối tượng: ép xử lý từng đối tượng ngay khi kết luận được
+- **Trạng thái**: đã thử, bỏ
+- **Bối cảnh**: E7, `b0003`: agent xét xong mọi đơn mới bấm nút đầu tiên rồi hết giờ
+- **Quyết định / Kết quả**: Thêm quy tắc vào prompt GUI và lời nhắc nửa giờ. A/B trên một bài `dev`, mỗi bên 4 lượt: 0/4 và 0/4 (`20261225-0922-congno-goc`, `20261225-0922-congno-sua2`). Số đơn đã xử lý tăng từ 2 lên 5 trên 12, nhưng hai lượt hỏng `answer.json` (trước: không lượt nào)
+- **Lý do**: không thêm lượt đúng. Nút thắt là request treo, khoảng 6 lần mỗi lượt. Bản nhẹ hơn "làm trọn từng đối tượng" cũng không được model làm theo (`20261225-0807-d6gui-hetgio`)
+
+### QD-005 · 25/12 · Bản nộp: 0.3.0 = 0.2.8 + đọc theo stream + hai bản sửa cho vòng 2
+- **Trạng thái**: tạm chọn, chờ đo đủ 100 task trên leaderboard
+- **Bối cảnh**: vòng 2 chạy task không có mạng và không chạy lại khi gateway lỗi ([luật chơi](luat-choi-ky-thuat.md))
+- **Quyết định / Kết quả**: Khi nhận câu trả lời, harness đọc theo stream và chỉ cắt khi im lặng 12 giây hoặc quá 45 giây. Khi chuẩn bị môi trường, harness cài thư viện từ gói mang theo. Khi gateway hỏng sau khi đã làm được một phần, harness giữ phần đó và kết thúc êm. Chưa đưa vào: phần 0.2.9, nhắc giờ (E7), chống gửi trùng khi script hỏng
+- **Lý do**: A/B xen kẽ trên dev, stream 14/20 và 0.2.8 8/20 (p = 0,11). `bien-the` 9/12 và 10/12. Thêm 0.2.9 thì gộp hai tập 15/24, thấp hơn 18/24 của stream. Cái giá: token tăng 16 đến 24% trên dev
 ### QD-004 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
 - **Trạng thái**: chốt
 - **Bối cảnh**: E1, run `20261226-vi-du-h025`: quy ước có phiếu hoàn lập sau khóa sổ thì không trừ vào kỳ của đơn mà trừ vào tháng lập phiếu; agent làm chiều "bỏ khỏi kỳ cũ" nhưng chỉ lọc phiếu hoàn của các đơn thuộc kỳ đang hỏi, nên sót khoản từ kỳ trước chuyển vào

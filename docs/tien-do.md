@@ -1,4 +1,8 @@
-# Tiến độ (cập nhật 24/12/2026)
+# Tiến độ (cập nhật 25/12/2026)
+
+## Harness 0.2.9: đã đo, CHƯA chốt giữ hay bỏ, chưa commit (25/12/2026)
+
+Sửa E3 qua `curl -X POST -L` và E2 (viết thư không dấu). 6 task ví dụ BTC đúng 6/6 (`20261225-0751-vi-du-h029`). `bien-the` 10/12 → 9/12 (`20261225-0650-bien-the-h029`): đơn hàng B2B 1/3 → 3/3, nhưng nhật ký 3/3 → 1/3 và bảo hành 3/3 → 2/3. Ba lượt fail không có dấu hiệu do sửa đổi mới, nhưng mẫu nhỏ nên chưa loại trừ được. Việc tiếp theo: chạy lặp thêm hai task bị giảm rồi quyết định. Xem `eval/runs/20261225-0650-bien-the-h029/phan-tich.md`.
 
 ## Harness 0.2.8: đã đo trên biến thể, chốt giữ, QD-003 (24/12/2026)
 
@@ -53,7 +57,7 @@ Run `20261223-1415-dev5-h025` (2 bài, đứt giữa chừng vì máy tắt đ�
 
 Thay đổi của 0.2.4 (nhắc ghi bản nháp, cắt request treo) và 0.2.5 (giữ ghi chú đọc ảnh) nằm trong docstring và prompt của `harness/`. Batch đủ 100 bài bằng 0.2.5: `b0003`, xem trên.
 
-Harness hiện tại: 0.2.8 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
+Harness hiện tại: 0.2.9 (`harness/`, chưa chốt). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
 
 ## 6 task ví dụ, bản 0.2.1, có bộ chấm (`jobs/ex-v2`)
 d1 đến d6 đều 1.0. Bản 0.2.3 cũng 6/6 (`jobs/20261222-2353-vi-du-h023`).
