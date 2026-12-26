@@ -19,9 +19,10 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.2"
+VERSION = "0.3.7"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
+ASK_AT = 30               # còn hơn chừng này giây mới hỏi lại về thao tác chưa làm: đủ cho một lần gọi model
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
@@ -93,6 +94,10 @@ def out_of_scope(command, instruction, gui=None):
     if extra:
         return f"đề không cho truy cập {', '.join(sorted(extra))}. Chỉ làm qua những địa chỉ hoặc phần mềm mà đề nêu."
     return None
+
+
+# Dấu hiệu lệnh có ghi lên web app (gửi form). Thà nhận nhầm là đã ghi còn hơn nhắc oan.
+WRITES = re.compile(r"\.(?:post|put|patch|delete)\(|\bRequest\([^\n]*\bdata\s*=|\burlopen\([^\n]*\bdata\s*=|\bcurl\b(?:\\\n|[^\n|;])*\s(?:--data|--form|--request|-[a-zA-Z]*[dFX])")
 
 
 BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
@@ -183,6 +188,8 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    wrote = False             # đã có lệnh nào gửi dữ liệu lên web app chưa
+    many = False              # lượt này model xem nhiều ảnh cùng lúc
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
@@ -256,9 +263,10 @@ class VnptAgent(BaseAgent):
                 reason = out_of_scope(str(args["command"]), self.instruction, self.gui)
                 if reason:
                     return "Harness từ chối, lệnh CHƯA chạy: " + reason
+                self.wrote = self.wrote or bool(WRITES.search(str(args["command"])))
                 return await self.shell(env, str(args["command"]), args.get("timeout_sec"))
             if name == "view_image":
-                return await self.helper(env, {"op": "view", "path": str(args["path"]), "page": args.get("page"), "crop": as_list(args.get("crop"))})
+                return await self.helper(env, {"op": "view", "path": str(args["path"]), "page": args.get("page"), "crop": as_list(args.get("crop")), "tag": self.many})
             if name == "gui" and self.gui:
                 return await self.helper(env, {"op": "gui", "gui": self.gui, "actions": as_list(args.get("actions")), "zoom": as_list(args.get("zoom"))})
             return f"Không có công cụ {name}."
@@ -301,7 +309,8 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.blank, self.told = [], [], set()
+        self.stray, self.blank, self.told, self.wrote = [], [], set(), False
+        web = not self.gui and bool(HOST.search(instruction))
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -315,7 +324,7 @@ class VnptAgent(BaseAgent):
         self.traj.add("system", system)
         self.traj.add("user", instruction)
 
-        used, verified, hurried, halfway, idle, choice = 0, False, False, False, 0, "auto"
+        used, verified, hurried, halfway, asked, idle, choice = 0, False, False, False, False, 0, "auto"
         for _ in range(MAX_STEPS):
             left = self.deadline - time.monotonic()
             if left < 12:
@@ -362,6 +371,8 @@ class VnptAgent(BaseAgent):
                 {"id": t.id, "type": "function", "function": {"name": t.function.name,
                  "arguments": t.function.arguments if not self.parse(t.function.arguments)[1] else "{}"}} for t in msg.tool_calls]})
             results, done = [], False
+            views, seen, missed = [t.id for t in msg.tool_calls if t.function.name == "view_image"], [], []
+            self.many = len(views) > 1
             for t in msg.tool_calls:
                 args, bad = self.parse(t.function.arguments)
                 if bad:
@@ -375,10 +386,20 @@ class VnptAgent(BaseAgent):
                             out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
                         if self.blank:
                             out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
+                        if web and not self.wrote:
+                            asked, out = True, out + "\n" + prompts.UNTOUCHED
+                    elif not (verified or asked) and (self.gui or web and not self.wrote) and self.deadline - time.monotonic() > ASK_AT:
+                        asked, out = True, prompts.UNTOUCHED      # hết giờ tự kiểm: hỏi đúng một câu trước khi cho kết thúc
                     else:
                         out, done = "OK", True
                 else:
                     out = await self.dispatch(environment, t.function.name, args)
+                if self.many and t.id in views:
+                    name = str(args.get("path") or "?").rsplit("/", 1)[-1] + (f" trang {args['page']}" if args.get("page") else "")
+                    (seen if isinstance(out, list) else missed).append(name)
+                    if t.id == views[-1] and seen:
+                        ask = prompts.READ.format(seen=", ".join(seen)) + (prompts.UNREAD.format(missed=", ".join(missed)) if missed else "")
+                        out = [*out, {"type": "text", "text": ask}] if isinstance(out, list) else out + "\n" + ask
                 messages.append({"role": "tool", "tool_call_id": t.id, "content": out})
                 text = out if isinstance(out, str) else "\n".join(p.get("text", "[ảnh]") for p in out)
                 results.append({"source_call_id": t.id, "content": text})

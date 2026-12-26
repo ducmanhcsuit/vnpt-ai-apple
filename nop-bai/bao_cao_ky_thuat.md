@@ -30,7 +30,7 @@ Harness là một agent tổng quát, dùng chung một vòng lặp và một b�
 
 - **V Pro** là model chính cho mọi bước, vì định vị nút trên ảnh màn hình chính xác hơn trong thử nghiệm của đội.
 - **V Swift** và **V Flash** là dự phòng: gọi lỗi hai lần liên tiếp thì chuyển sang model kế tiếp.
-- Câu trả lời được đọc theo stream. Im lặng quá 12 giây được coi là treo và gọi lại; câu trả lời dài vẫn đang chạy thì được chờ.
+- Câu trả lời được đọc theo stream. Im lặng quá 12 giây thì gửi thêm một request dự phòng, giữ request cũ và dùng cái trả lời trước; câu trả lời dài vẫn đang chạy thì được chờ.
 - Gặp mã 429 thì harness tự giảm nhịp gọi rồi nới dần.
 
 ### Làm việc với môi trường

@@ -11,12 +11,10 @@ import openai
 # Lỗi mà track2 tự chạy lại lượt nếu harness để nổi lên đúng tên lớp (README của kit).
 INFRA = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
 # Gateway sinh khoảng 50 token/giây, nên câu trả lời dài mất 20-45 giây mà vẫn đang chạy bình thường. Đọc theo stream để phân biệt:
-# đo 50 request ngày 25/12/2026, 44 cái có mẩu đầu sau 2-9 giây, 6 cái không trả gì suốt 60 giây. Lặng quá SILENCE giây coi là treo.
+# đo 50 request ngày 25/12/2026, 44 cái có mẩu đầu sau 2-9 giây, 6 cái không trả gì suốt 60 giây.
+# Nhưng tối cùng ngày, 14 trong 23 request bị gateway giữ 10-12 giây rồi vẫn trả lời, cắt lúc đó là bỏ phí. Vì vậy lặng quá SILENCE giây
+# thì gửi thêm một request dự phòng mà chưa bỏ request cũ, cái nào có mẩu đầu trước thì dùng; lặng thêm SILENCE giây nữa mới coi là treo.
 SILENCE = 12.0
-# Mẩu ĐẦU TIÊN được chờ lâu hơn. Batch b0003 ngày 26/12/2026 (1.547 lần gọi): thời gian tới mẩu đầu có hai cụm, 1-5 giây và
-# từ đúng 10 giây trở đi, trống ở 6-9 giây; gateway như tự chờ 10 giây rồi trả lời với độ trễ thường. Cắt ở 12 giây làm
-# 823 lần gọi trong cụm sau bị cắt oan rồi gửi lại từ đầu. Chờ tới 20 giây giữ được cụm đó; treo thật thì mất thêm 8 giây.
-FIRST = 20.0
 CALL_TIMEOUTS = (45, 60, 60)        # giới hạn cả câu trả lời, phòng khi model suy luận lan man
 
 
@@ -93,6 +91,7 @@ class LLM:
         self.models, self.log, self.pace = models, log, pace or PACE
         self.stats = {}         # của lần gọi gần nhất: giây chờ nhịp, giây trả lời, số lần treo, số lần quá dài, số 429
         self.answered = False   # task này đã nhận được câu trả lời nào chưa
+        self.backups = 0        # lần gọi gần nhất có phải gửi request dự phòng không
         self.first = None       # số giây tới mẩu trả lời đầu tiên của lần gọi gần nhất
 
     @staticmethod
@@ -103,19 +102,54 @@ class LLM:
         return {"extra_body": {"chat_template_kwargs": {"enable_thinking": bool(think)}}}
 
     async def ask(self, limit, **kw):
-        """Gọi một lần theo stream, ghép lại thành câu trả lời hoàn chỉnh. Chưa có mẩu nào sau FIRST giây, lặng quá SILENCE giữa
-        hai mẩu, hoặc lâu quá limit thì ném APITimeoutError."""
-        start, self.first = time.monotonic(), None
+        """Gửi một request; lặng quá SILENCE thì gửi thêm một cái dự phòng, cái nào có mẩu đầu trước thì lấy và bỏ cái kia."""
+        end, self.first, self.backups = time.monotonic() + limit, None, 0
+        lead = asyncio.get_running_loop().create_future()       # request nào có mẩu đầu trước
+
+        async def spare():
+            stamp = await self.pace.slot(end - 4)
+            if stamp is None:
+                raise openai.APITimeoutError(request=httpx.Request("POST", "http://gateway"))
+            self.backups = 1
+            try:
+                return await self.read(end - time.monotonic(), SILENCE, lead, 1, **kw)
+            except openai.RateLimitError:
+                self.pace.rejected(stamp)
+                raise
+
+        runs = [asyncio.ensure_future(self.read(limit, 2 * SILENCE, lead, 0, **kw))]
+        try:
+            await asyncio.wait({runs[0], lead}, timeout=SILENCE, return_when=asyncio.FIRST_COMPLETED)
+            if not runs[0].done() and not lead.done():
+                runs.append(asyncio.ensure_future(spare()))
+                while not lead.done() and (left := [r for r in runs if not r.done()]):
+                    await asyncio.wait({*left, lead}, return_when=asyncio.FIRST_COMPLETED)
+            won = lead.result() if lead.done() else 0
+            for i, r in enumerate(runs):
+                if i != won:
+                    r.cancel()
+            return await runs[won]
+        finally:
+            for r in runs:
+                r.cancel()
+            await asyncio.gather(*runs, return_exceptions=True)
+
+    async def read(self, limit, patience, lead, me, **kw):
+        """Đọc một stream, ghép lại thành câu trả lời hoàn chỉnh. Lặng quá lâu (patience giây trước mẩu đầu, SILENCE giây giữa hai mẩu)
+        hoặc quá limit thì ném APITimeoutError. Có mẩu đầu thì ghi số thứ tự của mình vào lead nếu chưa ai ghi."""
+        start, begun = time.monotonic(), False
         content, thought, calls, rid, usage, finish = [], [], {}, None, None, None
         def wait():
-            gap = SILENCE if self.first is not None else start + max(FIRST, SILENCE) - time.monotonic()
-            return max(0.01, min(gap, start + limit - time.monotonic()))
+            quiet = SILENCE if begun else start + patience - time.monotonic()
+            return max(0.01, min(quiet, start + limit - time.monotonic()))
         stream = None
         try:
             stream = await asyncio.wait_for(self.client.chat.completions.create(stream=True, stream_options={"include_usage": True}, timeout=limit, **kw), wait())
             chunks = aiter(stream)
             while (ch := await asyncio.wait_for(anext(chunks, None), wait())) is not None:
-                if self.first is None:
+                begun = True
+                if not lead.done():
+                    lead.set_result(me)
                     self.first = round(time.monotonic() - start, 1)
                 rid, usage = rid or ch.id, ch.usage or usage
                 for choice in ch.choices[:1]:
@@ -144,7 +178,7 @@ class LLM:
     async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192):
         """order: tên ngắn các model theo thứ tự ưu tiên. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
-        fails, limited, hung, long, waited, last = 0, 0, 0, 0, 0.0, None
+        fails, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0.0, None
         while True:
             asked = time.monotonic()
             stamp = await self.pace.slot(deadline - 4)
@@ -162,7 +196,7 @@ class LLM:
                     model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
                     max_tokens=max_tokens, temperature=0.6 if think else 0.3, **self.options(short, think))
                 self.answered = True
-                self.stats = {"latency_s": round(time.monotonic() - sent, 1), "pace_wait_s": round(waited, 1), "first_s": self.first, "timeouts": hung, "too_long": long, "rate_limited": limited}
+                self.stats = {"latency_s": round(time.monotonic() - sent, 1), "pace_wait_s": round(waited, 1), "first_s": self.first, "timeouts": hung, "too_long": long, "backups": spares + self.backups, "rate_limited": limited}
                 return short, r
             except openai.RateLimitError as e:
                 last, limited = e, limited + 1
@@ -183,6 +217,8 @@ class LLM:
                 if isinstance(e, openai.APITimeoutError):       # đang trả lời mà bị cắt vì quá dài thì không phải treo
                     slow = time.monotonic() - sent >= min(CALL_TIMEOUTS[min(fails, 2)], left) - 0.5
                     hung, long = hung + (not slow), long + slow
+                    fails += self.backups       # cả hai request cùng lặng thì tính là hai lần lỗi, đổi model ngay
+            spares += self.backups
             fails += 1
             self.log(f"[llm] {short}: {type(last).__name__}: {str(last)[:160]} (lần {fails})")
             await asyncio.sleep(min(wait * random.uniform(0.7, 1.3), max(0.0, deadline - time.monotonic() - 4)))
