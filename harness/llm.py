@@ -13,6 +13,10 @@ INFRA = (openai.RateLimitError, openai.InternalServerError, openai.APIConnection
 # Gateway sinh khoảng 50 token/giây, nên câu trả lời dài mất 20-45 giây mà vẫn đang chạy bình thường. Đọc theo stream để phân biệt:
 # đo 50 request ngày 25/12/2026, 44 cái có mẩu đầu sau 2-9 giây, 6 cái không trả gì suốt 60 giây. Lặng quá SILENCE giây coi là treo.
 SILENCE = 12.0
+# Mẩu ĐẦU TIÊN được chờ lâu hơn. Batch b0003 ngày 26/12/2026 (1.547 lần gọi): thời gian tới mẩu đầu có hai cụm, 1-5 giây và
+# từ đúng 10 giây trở đi, trống ở 6-9 giây; gateway như tự chờ 10 giây rồi trả lời với độ trễ thường. Cắt ở 12 giây làm
+# 823 lần gọi trong cụm sau bị cắt oan rồi gửi lại từ đầu. Chờ tới 20 giây giữ được cụm đó; treo thật thì mất thêm 8 giây.
+FIRST = 20.0
 CALL_TIMEOUTS = (45, 60, 60)        # giới hạn cả câu trả lời, phòng khi model suy luận lan man
 
 
@@ -99,11 +103,13 @@ class LLM:
         return {"extra_body": {"chat_template_kwargs": {"enable_thinking": bool(think)}}}
 
     async def ask(self, limit, **kw):
-        """Gọi một lần theo stream, ghép lại thành câu trả lời hoàn chỉnh. Lặng quá SILENCE hoặc lâu quá limit thì ném APITimeoutError."""
+        """Gọi một lần theo stream, ghép lại thành câu trả lời hoàn chỉnh. Chưa có mẩu nào sau FIRST giây, lặng quá SILENCE giữa
+        hai mẩu, hoặc lâu quá limit thì ném APITimeoutError."""
         start, self.first = time.monotonic(), None
         content, thought, calls, rid, usage, finish = [], [], {}, None, None, None
         def wait():
-            return max(0.01, min(SILENCE, start + limit - time.monotonic()))
+            gap = SILENCE if self.first is not None else start + max(FIRST, SILENCE) - time.monotonic()
+            return max(0.01, min(gap, start + limit - time.monotonic()))
         stream = None
         try:
             stream = await asyncio.wait_for(self.client.chat.completions.create(stream=True, stream_options={"include_usage": True}, timeout=limit, **kw), wait())
