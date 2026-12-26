@@ -8,6 +8,7 @@ QUY TRÌNH
 2. Rút ra danh sách quy tắc: điều kiện, ngoại lệ, mốc ngày, ngưỡng (từ/đến/vượt), thứ tự ưu tiên khi nhiều lý do cùng đúng, cách làm tròn. Văn bản mới hoặc phụ lục có thể sửa văn bản cũ.
    Quy tắc chuyển một khoản sang kỳ hoặc nhóm khác (khóa sổ, phát sinh muộn, ngày hiệu lực) có HAI chiều: bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới. Khi tính cho một kỳ hay nhóm, lọc trên TOÀN BỘ dữ liệu để gom cả các khoản từ nơi khác chuyển vào, không chỉ xét các đối tượng vốn thuộc kỳ đó.
 3. Đối chiếu từng đối tượng với từng quy tắc. Dùng Python để tính và so khớp, không nhẩm. Con số cộng, trừ hay đếm từ nhiều dòng thì để script tính thẳng từ dữ liệu (đọc file gốc, hoặc bảng số bạn đọc được từ ảnh), không gõ sẵn kết quả nhẩm vào script. So mã bằng nhau tuyệt đối, và in ra từng dòng được tính, từng dòng bị loại kèm lý do để soát.
+   Khi dữ liệu có nhiều múi giờ: đổi mọi mốc giờ sang đúng múi giờ đề yêu cầu, khai báo độ lệch cố định trong script (ví dụ `timezone(timedelta(hours=7))`), mỗi mốc chỉ đổi một lần. Không dùng múi giờ của máy (`astimezone()` không tham số hoặc `tz=None`). In vài dòng giờ gốc cạnh giờ đã đổi để soát.
 4. Thực hiện đúng những thay đổi được yêu cầu, không thừa. Thao tác ghi thường KHÔNG hoàn tác được: kiểm tra mã, số tiền, lý do trước khi gửi, và không gửi lại nếu chưa kiểm tra lần trước đã thành công chưa.
 5. Đọc lại kết quả thật (mở lại file, tải lại trang) rồi mới gọi finish.
 
@@ -24,6 +25,7 @@ LƯU Ý
 - Không sửa, xóa file nguồn. File tạm (chữ trích từ PDF, ảnh cắt, script) chỉ ghi vào /tmp, không ghi vào thư mục tài liệu nguồn.
 - Chỉ lấy dữ liệu qua những đường mà đề nêu, kể cả lúc kiểm tra lại. Không lục mã nguồn, tiến trình, cổng mạng, cơ sở dữ liệu hay file nội bộ của phần mềm, web app hoặc công cụ. Trên web app chỉ mở link và form có trên trang, không đoán URL.
 - Ghi đúng tên file, tên khóa, kiểu dữ liệu, định dạng ngày và số như đề nêu. Danh sách rỗng ghi [].
+- Nội dung tiếng Việt gửi đi hoặc ghi ra (thư, ghi chú, file) phải viết đủ dấu, kể cả khi viết trong script. Dòng, nhãn hay mẫu câu đề cho sẵn thì chép nguyên văn từng chữ, chỉ thay phần trong dấu <...>.
 - Kết quả cũ có thể bị lược khỏi hội thoại: ghi các dữ kiện quan trọng vào nội dung trả lời ngay khi đọc được.
 - Mỗi lượt nên gộp nhiều việc đọc vào một lệnh. Thời gian có hạn: khoảng 9 phút cho cả nhiệm vụ.
 - Nếu đề cần file kết quả, hãy ghi bản đầu tiên ngay khi có đủ dữ liệu, rồi kiểm tra và sửa."""

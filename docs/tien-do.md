@@ -1,4 +1,12 @@
-# Tiến độ (cập nhật 24/12/2026)
+# Tiến độ (cập nhật 26/12/2026)
+
+## Harness 0.3.4: đã thêm hai quy tắc, test offline đạt, CHƯA đo trên gateway (26/12/2026)
+
+Nhánh `harness-0.3.4`, tách từ 0.3.2, chỉ đổi prompt. Hai quy tắc:
+- E2: khi viết nội dung tiếng Việt gửi đi hoặc ghi ra, harness viết đủ dấu và chép nguyên văn dòng mẫu của đề. Lấy lại đúng một dòng từ 0.2.9, không lấy các thay đổi khác của bản đó.
+- E10: khi dữ liệu có nhiều múi giờ, harness đổi thẳng sang múi giờ đề yêu cầu bằng độ lệch cố định, không dùng múi giờ của máy, và in giờ gốc cạnh giờ đã đổi để soát.
+
+Nguồn lỗi: run `20261226-1212-bien-the-h032` (9/12). Việc tiếp theo: khi có hạn mức mới, đo `bien-the` 4 task × 3 lần so với 9/12, rồi `dev` và `holdout`, sau đó mới quyết định giữ hay bỏ. Số 0.3.3 thuộc bản thử GUI, chưa giữ, không nằm trong bản này.
 
 ## Harness 0.2.8: đã đo trên biến thể, chốt giữ, QD-003 (24/12/2026)
 
