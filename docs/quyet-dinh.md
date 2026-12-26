@@ -44,3 +44,15 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: vòng 2 chạy task không có mạng và không chạy lại khi gateway lỗi ([luật chơi](luat-choi-ky-thuat.md))
 - **Quyết định / Kết quả**: Khi nhận câu trả lời, harness đọc theo stream và chỉ cắt khi im lặng 12 giây hoặc quá 45 giây. Khi chuẩn bị môi trường, harness cài thư viện từ gói mang theo. Khi gateway hỏng sau khi đã làm được một phần, harness giữ phần đó và kết thúc êm. Chưa đưa vào: phần 0.2.9, nhắc giờ (E7), chống gửi trùng khi script hỏng
 - **Lý do**: A/B xen kẽ trên dev, stream 14/20 và 0.2.8 8/20 (p = 0,11). `bien-the` 9/12 và 10/12. Thêm 0.2.9 thì gộp hai tập 15/24, thấp hơn 18/24 của stream. Cái giá: token tăng 16 đến 24% trên dev
+### QD-004 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
+- **Trạng thái**: chốt
+- **Bối cảnh**: E1, run `20261226-vi-du-h025`: quy ước có phiếu hoàn lập sau khóa sổ thì không trừ vào kỳ của đơn mà trừ vào tháng lập phiếu; agent làm chiều "bỏ khỏi kỳ cũ" nhưng chỉ lọc phiếu hoàn của các đơn thuộc kỳ đang hỏi, nên sót khoản từ kỳ trước chuyển vào
+- **Quyết định / Kết quả**: Khi quy tắc chuyển một khoản sang kỳ hoặc nhóm khác, harness nhắc bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới, lọc trên toàn bộ dữ liệu. d1 0/1 → 2/3 (`20261226-d1-h031`); 5 task ví dụ còn lại 5/5 (`20261226-vi-du-h031`)
+- **Lý do**: cả 3 lượt đều nhận ra khoản chuyển kỳ; lượt sai còn lại do phát hiện khi chỉ còn khoảng 100 giây (E7). Mẫu nhỏ, chưa đo `bien-the`
+
+### QD-005 · 26/12 · Chờ mẩu trả lời đầu tiên tới 20 giây, tách khỏi ngưỡng im lặng 12 giây
+- **Trạng thái**: chốt
+- **Bối cảnh**: E7, batch `b0003` chạy trên máy đội (0.3.1): 25/100 bài không gọi finish. Thời gian tới mẩu đầu của 1.547 lần gọi thành công có hai cụm, 1–5 s và 10–12 s (trống 6–9 s); 823 lần gọi bị cắt ở 12 s rồi gửi lại từ đầu
+- **Quyết định / Kết quả**: trước mẩu đầu chờ `FIRST` = 20 s; sau mẩu đầu vẫn cắt khi lặng quá `SILENCE` = 12 s. 6 bài dev hết giờ: request bị cắt 74 → 17, gọi finish 1/6 → 4/6, có file kết quả 4/6 → 6/6 (`20261226-do-h032`)
+- **Lý do**: cắt sớm chỉ có lợi khi request treo hẳn; ở đây đa số lần cắt là oan. Lưu ý: lúc đo lại, gateway không còn cụm 10 s (mẩu đầu chậm nhất 6,4 s), nên một phần cải thiện có thể do gateway, không hẳn do bản sửa
+- **Còn lại**: key chỉ nhận 3–5 request/phút khi bão hòa (theo số request, không theo token); với `-n 2` mỗi bài chỉ được khoảng 2 request/phút

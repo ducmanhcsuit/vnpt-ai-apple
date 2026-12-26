@@ -2,15 +2,22 @@
 import asyncio
 import collections
 import random
-import statistics
 import time
+from types import SimpleNamespace as NS
 
+import httpx
 import openai
 
 # Lỗi mà track2 tự chạy lại lượt nếu harness để nổi lên đúng tên lớp (README của kit).
 INFRA = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
-# Bình thường V Pro trả lời sau 3-15 giây; thỉnh thoảng request treo hẳn. Lần đầu cắt sớm để khỏi mất thời gian của task.
-CALL_TIMEOUTS = (25, 45, 60)
+# Gateway sinh khoảng 50 token/giây, nên câu trả lời dài mất 20-45 giây mà vẫn đang chạy bình thường. Đọc theo stream để phân biệt:
+# đo 50 request ngày 25/12/2026, 44 cái có mẩu đầu sau 2-9 giây, 6 cái không trả gì suốt 60 giây. Lặng quá SILENCE giây coi là treo.
+SILENCE = 12.0
+# Mẩu ĐẦU TIÊN được chờ lâu hơn. Batch b0003 ngày 26/12/2026 (1.547 lần gọi): thời gian tới mẩu đầu có hai cụm, 1-5 giây và
+# từ đúng 10 giây trở đi, trống ở 6-9 giây; gateway như tự chờ 10 giây rồi trả lời với độ trễ thường. Cắt ở 12 giây làm
+# 823 lần gọi trong cụm sau bị cắt oan rồi gửi lại từ đầu. Chờ tới 20 giây giữ được cụm đó; treo thật thì mất thêm 8 giây.
+FIRST = 20.0
+CALL_TIMEOUTS = (45, 60, 60)        # giới hạn cả câu trả lời, phòng khi model suy luận lan man
 
 
 class ContextTooLong(Exception):
@@ -84,8 +91,9 @@ class LLM:
         self.client = client or openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=CALL_TIMEOUTS[-1], max_retries=0,
                                                    default_headers={"Connection": "close"})     # kết nối cũ có thể bị cắt ngầm làm request treo
         self.models, self.log, self.pace = models, log, pace or PACE
-        self.stats = {}         # của lần gọi gần nhất: giây chờ nhịp, giây trả lời, số lần treo, số 429
-        self.recent = collections.deque(maxlen=12)      # giây trả lời của các lần gọi gần đây trong task này
+        self.stats = {}         # của lần gọi gần nhất: giây chờ nhịp, giây trả lời, số lần treo, số lần quá dài, số 429
+        self.answered = False   # task này đã nhận được câu trả lời nào chưa
+        self.first = None       # số giây tới mẩu trả lời đầu tiên của lần gọi gần nhất
 
     @staticmethod
     def options(short, think):
@@ -94,18 +102,49 @@ class LLM:
             return {"reasoning_effort": think} if think else {}
         return {"extra_body": {"chat_template_kwargs": {"enable_thinking": bool(think)}}}
 
-    def patience(self, fails, quick):
-        """Số giây chờ một câu trả lời, theo tốc độ vừa đo: gateway chậm đi thì ngưỡng tự nới tới mức thường.
-        Bước trên màn hình (quick) trả lời ngắn và đều, 95% dưới 11 giây, nên cắt request treo từ 14 giây. Bước khác
-        có khi viết script dài, 95% dưới 18 giây (đo trên batch 23/12/2026), cắt dưới 20 giây thì lợi không bù phần cắt nhầm."""
-        if fails == 0 and len(self.recent) >= 4:
-            return min(CALL_TIMEOUTS[0], max(14.0 if quick else 20.0, 2.5 * statistics.median(self.recent)))
-        return CALL_TIMEOUTS[min(fails, 2)]
+    async def ask(self, limit, **kw):
+        """Gọi một lần theo stream, ghép lại thành câu trả lời hoàn chỉnh. Chưa có mẩu nào sau FIRST giây, lặng quá SILENCE giữa
+        hai mẩu, hoặc lâu quá limit thì ném APITimeoutError."""
+        start, self.first = time.monotonic(), None
+        content, thought, calls, rid, usage, finish = [], [], {}, None, None, None
+        def wait():
+            gap = SILENCE if self.first is not None else start + max(FIRST, SILENCE) - time.monotonic()
+            return max(0.01, min(gap, start + limit - time.monotonic()))
+        stream = None
+        try:
+            stream = await asyncio.wait_for(self.client.chat.completions.create(stream=True, stream_options={"include_usage": True}, timeout=limit, **kw), wait())
+            chunks = aiter(stream)
+            while (ch := await asyncio.wait_for(anext(chunks, None), wait())) is not None:
+                if self.first is None:
+                    self.first = round(time.monotonic() - start, 1)
+                rid, usage = rid or ch.id, ch.usage or usage
+                for choice in ch.choices[:1]:
+                    d, finish = choice.delta, choice.finish_reason or finish
+                    content.append(d.content or "")
+                    thought.append(getattr(d, "reasoning_content", None) or "")
+                    for c in d.tool_calls or []:
+                        t = calls.setdefault(c.index, NS(id=None, function=NS(name="", arguments="")))
+                        t.id = t.id or c.id
+                        t.function.name = t.function.name or (c.function and c.function.name) or ""
+                        t.function.arguments += (c.function and c.function.arguments) or ""
+        except asyncio.TimeoutError as e:
+            raise openai.APITimeoutError(request=httpx.Request("POST", "http://gateway")) from e
+        except httpx.HTTPError as e:        # đứt giữa chừng: SDK không đổi lỗi này sang lỗi của nó
+            raise openai.APIConnectionError(message=f"đứt stream: {type(e).__name__}", request=httpx.Request("POST", "http://gateway")) from e
+        finally:
+            if stream is not None:
+                await stream.close()
+        if finish is None:
+            raise ValueError("stream kết thúc khi câu trả lời chưa xong")
+        for i, t in calls.items():
+            t.id = t.id or f"{rid}-{i}"
+        msg = NS(content="".join(content) or None, reasoning_content="".join(thought) or None, tool_calls=[calls[i] for i in sorted(calls)] or None)
+        return NS(id=rid, usage=usage, choices=[NS(finish_reason=finish, message=msg)])
 
-    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, quick=False):
+    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192):
         """order: tên ngắn các model theo thứ tự ưu tiên. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
-        fails, limited, hung, waited, last = 0, 0, 0, 0.0, None
+        fails, limited, hung, long, waited, last = 0, 0, 0, 0, 0.0, None
         while True:
             asked = time.monotonic()
             stamp = await self.pace.slot(deadline - 4)
@@ -113,19 +152,17 @@ class LLM:
             waited, left = waited + sent - asked, deadline - sent
             if stamp is None or left < 4:
                 # Đã làm được việc rồi mới dính 429 lúc cuối giờ là hết giờ, không phải gateway hỏng: giữ phần đã làm.
-                if last is None or (isinstance(last, openai.RateLimitError) and self.recent):
+                if last is None or (isinstance(last, openai.RateLimitError) and self.answered):
                     raise asyncio.TimeoutError("hết thời gian")
                 raise last
             # hai lần lỗi liên tiếp (không tính 429) thì đổi model
             short = order[(fails // 2) % len(order)]
             try:
-                r = await self.client.chat.completions.create(
+                r = await self.ask(min(CALL_TIMEOUTS[min(fails, 2)], left),
                     model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
-                    max_tokens=max_tokens, temperature=0.6 if think else 0.3, timeout=min(self.patience(fails, quick), left), **self.options(short, think))
-                if not r.choices:
-                    raise ValueError("gateway trả về choices rỗng")
-                self.recent.append(time.monotonic() - sent)
-                self.stats = {"latency_s": round(time.monotonic() - sent, 1), "pace_wait_s": round(waited, 1), "timeouts": hung, "rate_limited": limited}
+                    max_tokens=max_tokens, temperature=0.6 if think else 0.3, **self.options(short, think))
+                self.answered = True
+                self.stats = {"latency_s": round(time.monotonic() - sent, 1), "pace_wait_s": round(waited, 1), "first_s": self.first, "timeouts": hung, "too_long": long, "rate_limited": limited}
                 return short, r
             except openai.RateLimitError as e:
                 last, limited = e, limited + 1
@@ -143,7 +180,9 @@ class LLM:
                 raise
             except (openai.APIError, ValueError) as e:
                 last, wait = e, min(8.0, 1.0 * 1.6 ** fails)
-                hung += isinstance(e, openai.APITimeoutError)
+                if isinstance(e, openai.APITimeoutError):       # đang trả lời mà bị cắt vì quá dài thì không phải treo
+                    slow = time.monotonic() - sent >= min(CALL_TIMEOUTS[min(fails, 2)], left) - 0.5
+                    hung, long = hung + (not slow), long + slow
             fails += 1
             self.log(f"[llm] {short}: {type(last).__name__}: {str(last)[:160]} (lần {fails})")
             await asyncio.sleep(min(wait * random.uniform(0.7, 1.3), max(0.0, deadline - time.monotonic() - 4)))

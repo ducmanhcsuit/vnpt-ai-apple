@@ -25,7 +25,9 @@ digits = lambda v: "".join(c for c in str(v) if c.isdigit())
 
 for d in sorted(pathlib.Path(sys.argv[1]).glob("d*__*")):
     name = d.name.rsplit("__", 1)[0]
-    name = next((k for k in (*KEY, *FORM) if k.startswith(name)), name)      # Harbor cắt tên dài còn 32 ký tự
+    # Harbor cắt tên thư mục còn 32 ký tự (s0100 và s0102 trùng nhau), nên lấy tên thật trong result.json khi có
+    real = json.loads((d / "result.json").read_text(encoding="utf-8")).get("task_name", "") if (d / "result.json").exists() else ""
+    name = real.split("/")[-1] or next((k for k in (*KEY, *FORM) if k.startswith(name)), name)
     print("=" * 8, name, "" if (d / "result.json").exists() else "(chưa có result.json: đang chạy hoặc bị ngắt)")
     diff = [json.loads(l) for f in d.glob("artifacts/**/*_diff.jsonl") for l in f.read_text().splitlines() if l.strip()]
     if not diff:
