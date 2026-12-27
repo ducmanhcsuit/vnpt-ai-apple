@@ -2,7 +2,7 @@
 CODE = r'''"""Chạy BÊN TRONG container (python3, chỉ thư viện chuẩn). Nhận JSON base64 ở argv[1], in một dòng JSON.
 Dùng cho view_image và cho hai kiểu màn hình: DISPLAY cục bộ (xdotool) và desktop từ xa (HTTP API).
 Mọi tọa độ là pixel trên ảnh mà model nhìn thấy."""
-import base64, json, os, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.request
+import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 req = json.loads(base64.b64decode(sys.argv[1]))
 tmp = tempfile.mkdtemp()
@@ -23,19 +23,7 @@ def size(path):
     return int(w), int(h)
 
 
-def tagged(path, name):
-    """Thêm dải ghi tên tệp vào DƯỚI ảnh, để tọa độ trên ảnh không đổi. Máy thiếu font thì trả về ảnh cũ."""
-    text = unicodedata.normalize("NFD", name.replace("đ", "d").replace("Đ", "D")).encode("ascii", "ignore").decode()
-    text = "TEP: " + text.replace("\\", "/").replace("%", "%%")
-    try:
-        run("convert", path, "-background", "yellow", "-gravity", "South", "-splice", "0x30", "-fill", "black",
-            "-pointsize", "20", "-annotate", "+0+4", text, path + ".tag.png")
-        return path + ".tag.png"
-    except Exception:
-        return path
-
-
-def encode(path, crop=None, max_side=1500, shown=None, palette=False, tag=None):
+def encode(path, crop=None, max_side=1500, shown=None, palette=False):
     """crop: [x0,y0,x1,y1] theo pixel của ảnh cỡ shown (ảnh đầy đủ mà model đã thấy). Vùng cắt được phóng to."""
     w, h = size(path)
     args = ["convert", path + "[0]", "-auto-orient", "-background", "white", "-alpha", "remove"]
@@ -58,8 +46,6 @@ def encode(path, crop=None, max_side=1500, shown=None, palette=False, tag=None):
     fd, out = tempfile.mkstemp(suffix=".png", dir=tmp)
     os.close(fd)
     run(*args, ("png8:" if palette else "") + out)
-    if tag:
-        out = tagged(out, tag)
     mime = "image/png"
     if os.path.getsize(out) > 700000:
         run("convert", out, "-quality", "88", out[:-3] + "jpg")
@@ -196,7 +182,7 @@ try:
         k = min(1.0, 1500 / max(w, h))
         shown = (max(1, round(w * k)), max(1, round(h * k)))
         crop = req.get("crop")
-        im = encode(path, crop, 1500, shown, tag=label if req.get("tag") else None)
+        im = encode(path, crop, 1500, shown)
         im["label"] = label + (", phóng to vùng %s" % [round(float(v)) for v in crop] if crop else ", toàn ảnh %dx%d" % shown)
         res["images"].append(im)
     else:

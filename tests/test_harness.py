@@ -252,23 +252,6 @@ async def main():
     du = await reminders(100.0, de, "/app/output/a"); assert len(du) == 1 and "CHƯA có file" not in du[0], du
     print("ok nhắc ghi bản nháp")
 
-    # báo xong khi đề có phần mềm mà chưa ghi gì lên đó: hỏi lại đúng một lần; đã gửi form, đề không có web, hoặc quá gấp thì không hỏi
-    web, gui = "Xử lý tại http://shop.local:8080/admin", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"
-    post, get = ("run_shell", {"command": "curl -s -d a=1 http://shop.local:8080/x"}), ("run_shell", {"command": "curl -s http://shop.local:8080/x"})
-    async def untouched(limit, instruction, *calls):
-        agent.TIME_LIMIT = limit
-        try: _, _, seen, t = await play([reply(None, c) for c in calls] + [reply(None, fin)] * 3, instruction)
-        finally: agent.TIME_LIMIT = keep
-        for s in seen: paired(s["messages"])
-        said = [r["content"] for s in t["steps"] for r in (s.get("observation") or {}).get("results", [])]
-        return sum("KHÔNG thay cho thao tác" in x for x in said), sum(x == "OK" for x in said), len(seen)
-    for limit, de, calls, want in ((500.0, web, [get], (1, 1, 3)), (500.0, web, [get, post], (0, 1, 4)), (500.0, "Ghi /app/output/a", [get], (0, 1, 3)), (500.0, gui, [], (0, 1, 2)),
-                                   (100.0, web, [get], (1, 1, 3)), (100.0, web, [post], (0, 1, 2)), (100.0, gui, [], (1, 1, 2)), (29.0, gui, [], (0, 1, 1))):
-        got = await untouched(limit, de, *calls); assert got == want, (limit, de, got, want)
-    for c in ("requests.post(U, data=p)", "curl -sX POST u", "curl -s --data-urlencode a=1 u", "curl -F f=@a u", "s.put(u)", "curl -s u \\\n  -d a=1", "urllib.request.Request(u, data=b)"): assert agent.WRITES.search(c), c
-    for c in ("curl -s -H 'Cookie: a' u -o t.html", "requests.get(u, cookies=c)", "curl -sf u | cut -d: -f1", "data = json.load(f)"): assert not agent.WRITES.search(c), c
-    print("ok hỏi lại khi chưa thao tác")
-
     img = {"type": "image_url", "image_url": {"url": "data:x"}}
     ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
     for i in range(30):
@@ -279,14 +262,6 @@ async def main():
     for m in ms:
         for c in m.get("tool_calls") or []: json.loads(c["function"]["arguments"])
     history.emergency(ms); paired(ms); assert len(ms) <= 14 and ms[1]["content"] == "đề" and ms[3]["role"] == "assistant"
-    assert "Ghi chú của bạn" not in ms[2]["content"], "không có ghi chú thì không thêm gì"
-    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
-    for i in range(20):
-        ms += [{"role": "assistant", "content": f"quy tắc {i}: giảm {i}%", "tool_calls": [{"id": f"e{i}", "function": {"name": "view_image", "arguments": json.dumps({"path": "a", "note": f"bảng {i}."})}}]},
-               {"role": "tool", "tool_call_id": f"e{i}", "content": "z" * 900}]
-    history.emergency(ms); paired(ms); còn = history.notes_of(ms) + ms[2]["content"]
-    assert len(ms) <= 14 and all(f"quy tắc {i}: giảm {i}%" in còn and f"bảng {i}." in còn for i in range(20)), "vượt ngữ cảnh vẫn giữ ghi chú"
-    assert ms[1]["content"] == "đề" and len(history.clip("a" * 50000)) < 6100
     print("ok lược hội thoại")
     # công cụ gui: mảng gửi dạng chuỗi, nhiều ảnh trong một kết quả, ghi chú còn lại sau khi ảnh bị xóa
     assert agent.as_list('[{"type": "shot"}], "zoom": 1}') == [{"type": "shot"}] and agent.as_list([]) is None and agent.as_list("[1,2]") == [1, 2]
@@ -326,32 +301,12 @@ async def main():
             return ExecResult(stdout="ket qua", stderr="", return_code=0)
     xem = ("view_image", {"path": "/a.png"})
     _, _, seen, _ = await play([reply(None, xem, think="chưa xem gì"), reply(None, *[xem] * 13, think="ngưỡng là 37 triệu"), reply("Tôi ghi: hạn mức áp dụng là 52 triệu đồng cho nhóm B", xem, think="suy luận thừa"),
-                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, xem, think="sau lệnh shell"),
-                                reply(None, ("run_shell", {"command": "ls"}), think="đầu " + "a" * 2500 + " 40 x 526.000 " + "b" * 2500), reply(None, fin), reply(None, fin)], env=ViewEnv())
+                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, fin, think="sau lệnh shell"), reply(None, fin)], env=ViewEnv())
     ms = seen[-1]["messages"]; nói = [m["content"] for m in ms if m["role"] == "assistant"]; paired(ms)
-    cũ = [history.text_of(m) for m in ms if m["role"] == "tool" and "lược bớt" in history.text_of(m)]
-    assert cũ and all(history.IMAGE_ELIDED in x and history.ELIDED not in x for x in cũ), "ảnh đầu phải bị lược, kèm lời chỉ tới ghi chú"
+    assert history.ELIDED in json.dumps(ms, ensure_ascii=False), "ảnh đầu phải bị lược"
     assert nói[0] == "" and "ngưỡng là 37 triệu" in nói[1] and nói[2].startswith("Tôi ghi") and "suy luận thừa" not in nói[2], nói
-    assert len(nói[3]) < 6100 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú rất dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
-    assert "40 x 526.000" in nói[5], "phép tính ở giữa ghi chú phải còn"
+    assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
     print("ok giữ ghi chú đọc ảnh")
-
-    # xem nhiều ảnh một lượt: ảnh được in tên tệp, và nhắc ghi lại theo từng tệp đúng một lần; xem một ảnh thì không
-    class ManyEnv(Env):
-        async def exec(self, command, **kw):
-            if "test -s" not in command: return ExecResult(stdout="ket qua", stderr="", return_code=0)
-            req = json.loads(base64.b64decode(command.split()[-1])); self.cmds.append(req)
-            miss = "mat" in req["path"]
-            return ExecResult(stdout="@@H@@" + json.dumps({"done": 0, "images": [] if miss else [{"mime": "image/png", "data": "QUJD", "label": "a"}],
-                                                           **({"error": "không thấy file"} if miss else {})}), stderr="", return_code=0)
-    def look(*paths): return [("view_image", {"path": x, "note": "n"}) for x in paths]
-    for paths, tag, want in ((["/w/a1.png", "/w/a2.png"], True, "Vừa xem: a1.png, a2.png."), (["/w/a1.png", "/w/mat.png"], True, "CHƯA xem được: mat.png."),
-                             (["/w/mat.png", "/w/a2.png"], True, "CHƯA xem được: mat.png."), (["/w/a1.png"], False, None), (["/w/mat1.png", "/w/mat2.png"], True, None)):
-        env = ManyEnv(); _, _, sent, _ = await play([reply(None, *look(*paths)), reply(None, fin), reply(None, fin)], env=env)
-        ms = sent[-1]["messages"]; tools = [json.dumps(m["content"], ensure_ascii=False) for m in ms if m["role"] == "tool"][:len(paths)]; paired(ms)
-        assert [r["tag"] for r in env.cmds] == [tag] * len(paths), env.cmds
-        assert sum("Vừa xem" in x for x in tools) == (want is not None) and (want is None or want in tools[-1]), (paths, tools)
-    print("ok nhắc ghi lại khi xem nhiều ảnh")
 
     # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
     box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"
@@ -456,12 +411,12 @@ async def main():
     assert "xem lại" in agent.doubtful_write("s = requests.Session()\ns.post(u)", "gửi M-1: 401")
     for cmd, out in ((post, "303"), (post, "tổng 14010 đ"), ("python3 -c 'requests.get(u)'", "401"), ("curl -X POST u", "HTTP/1.0 401"), ("ls", "401")):
         assert not agent.doubtful_write(cmd, out), (cmd, out)
-    # curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang lỗi in ra không có nghĩa là chưa ghi
-    for cmd in ('curl -s "u/new" -X POST -d "a=1&b=2" -L | head', "curl -sL -XPOST -d a=1 u", "curl --request POST --location u -d a=1"):
-        assert "xem lại" in (agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>") or ""), cmd
-    for cmd in ("curl -s -X POST -d a=1 u", "curl -sL u", "curl -s -L -d a=1 u", 'curl -X POST -H "X-Loai: L" -d a=1 u', "ls -L"):
-        assert not agent.doubtful_write(cmd, "<h1>Không tìm thấy</h1>"), cmd
     print("ok nhắc 401 sau khi ghi")
+    # ba quy tắc ngắn có mặt trong prompt gửi đi, ở cả đề có màn hình lẫn không
+    for de in ("đề", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"):
+        _, _, seen, _ = await play([reply(None, fin)] * 2, de); system = seen[0]["messages"][0]["content"]
+        for rule in ("phải viết đủ dấu", "độ lệch cố định", "không tạo bản ghi thử"): assert rule in system, (de, rule)
+    print("ok ba quy tắc ngắn")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
     print("TẤT CẢ ĐẠT")
 
