@@ -76,7 +76,7 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Lý do**: trong 36 lượt `bien-the`, 38 trên 216 ghi chú dài hơn 1.500 ký tự, chỉ 2 dài hơn 6.000. Mỗi lượt thêm trung bình khoảng 2.300 ký tự vào hội thoại. Bản này không giúp lượt hết giờ do gateway nghẽn
 
 ### QD-014 · 27/12 · Bản 0.3.8: quay về 0.3.2, chỉ thêm ba quy tắc ngắn trong prompt
-- **Trạng thái**: tạm chọn, chưa đo trên gateway
+- **Trạng thái**: chưa chốt; đo xen kẽ `bien-the` 10/12, 0.3.2 được 11/12 (`20261227-1258-bien-the-ab-h038-h032`)
 - **Bối cảnh**: đo xen kẽ `bien-the` (`20261227-0243-bien-the-ab-h037-h032`): 0.3.7 được 7/12, 0.3.2 được 9/12. Hai lượt của 0.3.2 viết thư không dấu (E2), một trong đó còn tạo bản ghi thử (E1); 0.3.7 không gặp lỗi nào trong hai lỗi này
 - **Quyết định / Kết quả**: Khi viết nội dung tiếng Việt, harness viết đủ dấu và chép nguyên văn mẫu câu của đề. Khi dữ liệu có nhiều múi giờ, harness đổi bằng độ lệch cố định. Khi cần biết form, harness chỉ mở trang để đọc, không tạo bản ghi thử. Bỏ khỏi bản này các phần khác của 0.3.5, 0.3.6, 0.3.7: lời hỏi lại khi chưa thao tác, yêu cầu đối chiếu script với quy tắc, chống gửi trùng khi `curl -X POST -L`, dải tên tệp dưới ảnh, ghi chú đọc ảnh dài
 - **Lý do**: chênh 2 lượt trên 12 chưa đủ kết luận 0.3.7 kém hơn, nhưng không có dấu hiệu tốt hơn, trong khi model viết nhiều hơn 19%. Phần đã bỏ chỉ thêm lại khi đo riêng thấy có lợi
