@@ -1,4 +1,24 @@
-# Tiến độ (cập nhật 25/12/2026)
+# Tiến độ (cập nhật 26/12/2026)
+
+## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, test offline đạt, CHƯA đo trên gateway (27/12/2026)
+
+Nhánh `harness-0.3.7`, tách từ 0.3.6, xem QD-013 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: đo khi gateway bớt nghẽn, xen kẽ với bản mốc để hai bản chịu cùng tình trạng gateway, rồi `dev` và `holdout`.
+
+## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, đo `bien-the` 9/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.6`, tách từ 0.3.5, xem QD-012 trong [quyet-dinh.md](quyet-dinh.md). Nguồn lỗi: run `20261226-1815-bien-the-h035` (8/12). Dải tên tệp dưới ảnh đã chạy thử bằng ImageMagick thật trong image môi trường của BTC. Đo `bien-the`: 9/12 (0.3.2 được 9/12, 0.3.5 được 8/12), cả ba lượt sai đều hết giờ khi gateway nghẽn (`20261227-0113-bien-the-h036`).
+
+## Harness 0.3.5: đã gộp `main` với 0.3.4, đo `bien-the` 8/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.5`, xem QD-011 trong [quyet-dinh.md](quyet-dinh.md). QD-006, QD-008, QD-009 đang nằm ở bản chưa commit của cây chính. Đo `bien-the`: 8/12 (0.3.2 được 9/12), ba lượt sai do đọc nhầm ảnh, một do tạo đơn thử (`20261226-1815-bien-the-h035`).
+
+## Harness 0.3.4: đã thêm hai quy tắc, test offline đạt, CHƯA đo trên gateway (26/12/2026)
+
+Nhánh `harness-0.3.4`, tách từ 0.3.2, chỉ đổi prompt. Hai quy tắc:
+- E2: khi viết nội dung tiếng Việt gửi đi hoặc ghi ra, harness viết đủ dấu và chép nguyên văn dòng mẫu của đề. Lấy lại đúng một dòng từ 0.2.9, không lấy các thay đổi khác của bản đó.
+- E10: khi dữ liệu có nhiều múi giờ, harness đổi thẳng sang múi giờ đề yêu cầu bằng độ lệch cố định, không dùng múi giờ của máy, và in giờ gốc cạnh giờ đã đổi để soát.
+
+Nguồn lỗi: run `20261226-1212-bien-the-h032` (9/12). Việc tiếp theo: khi có hạn mức mới, đo `bien-the` 4 task × 3 lần so với 9/12, rồi `dev` và `holdout`, sau đó mới quyết định giữ hay bỏ. Số 0.3.3 thuộc bản thử GUI, chưa giữ, không nằm trong bản này.
 
 ## Harness 0.2.9: đã đo, CHƯA chốt giữ hay bỏ, chưa commit (25/12/2026)
 
@@ -57,7 +77,7 @@ Run `20261223-1415-dev5-h025` (2 bài, đứt giữa chừng vì máy tắt đ�
 
 Thay đổi của 0.2.4 (nhắc ghi bản nháp, cắt request treo) và 0.2.5 (giữ ghi chú đọc ảnh) nằm trong docstring và prompt của `harness/`. Batch đủ 100 bài bằng 0.2.5: `b0003`, xem trên.
 
-Harness hiện tại: 0.2.9 (`harness/`, chưa chốt). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
+Harness hiện tại: 0.2.8 (`harness/`). Đã nộp `b0001` (8,8) và `b0002` (86,5) bằng 0.2.3, `b0003` (88,2) bằng 0.2.5.
 
 ## 6 task ví dụ, bản 0.2.1, có bộ chấm (`jobs/ex-v2`)
 d1 đến d6 đều 1.0. Bản 0.2.3 cũng 6/6 (`jobs/20261222-2353-vi-du-h023`).

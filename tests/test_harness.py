@@ -26,8 +26,8 @@ def reply(content=None, *calls, p=100, think=None):
 
 class Stream:
     """Câu trả lời gửi dần như gateway thật: tham số công cụ bị cắt đôi, usage nằm ở mẩu cuối không có choices.
-    pause: giây nghỉ trước mỗi mẩu. first: giây nghỉ thêm trước mẩu đầu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
-    def __init__(self, r, pause=0, cut=None, first=0):
+    pause: giây nghỉ trước mỗi mẩu; first: riêng cho mẩu đầu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
+    def __init__(self, r, pause=0, cut=None, first=None):
         self.closed, m = False, r.choices[0].message
         part = lambda content=None, think=None, calls=None, end=None: NS(id=r.id, usage=None, choices=[NS(finish_reason=end, delta=NS(content=content, reasoning_content=think, tool_calls=calls))])
         out = [part("", m.reasoning_content), part(m.content)]
@@ -36,9 +36,8 @@ class Stream:
             out += [part(calls=[NS(index=i, id=c.id, function=NS(name=c.function.name, arguments=a[:k]))]), part(calls=[NS(index=i, id=None, function=NS(name=None, arguments=a[k:]))])]
         out += [cut] if cut else [part(end=r.choices[0].finish_reason), NS(id=r.id, usage=r.usage, choices=[])]
         async def gen():
-            await SLEEP(first)
-            for x in out:
-                await SLEEP(pause)
+            for i, x in enumerate(out):
+                await SLEEP(pause if i or first is None else first)
                 if isinstance(x, Exception): raise x
                 if x == "hết": return
                 yield x
@@ -163,7 +162,7 @@ async def main():
     print("ok tham số hỏng, công cụ lỗi, không gọi công cụ")
 
     sleep = asyncio.sleep
-    llm.asyncio = NS(sleep=lambda s: sleep(0), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
+    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0)})
     e = err(openai.InternalServerError, 500)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)])
     assert [s["model"] for s in seen] == ["x/v-pro", "x/v-pro", "x/v-swift", "x/v-pro"], ("5xx hai lần thì đổi model", [s["model"] for s in seen])
@@ -176,16 +175,18 @@ async def main():
     print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
 
     # đọc theo stream: chỉ cắt khi im lặng, câu trả lời dài vẫn đang chạy thì chờ tới giới hạn tổng
-    async def ask(*streams, silence=1.5, first=1.5, limits=(20, 20, 20), seconds=30):
-        todo, old = list(streams), (llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS)
+    async def ask(*streams, silence=1.5, limits=(20, 20, 20), seconds=30):
+        todo, old = list(streams), (llm.SILENCE, llm.CALL_TIMEOUTS)
         async def create(**kw):
             assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
-            return todo.pop(0)
+            x = todo.pop(0)
+            if isinstance(x, Exception): raise x
+            return x
         m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
-        llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = silence, first, limits
+        llm.SILENCE, llm.CALL_TIMEOUTS = silence, limits
         try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
-        finally: llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = old
-        assert all(s.closed for s in streams), "stream nào cũng phải được đóng"
+        finally: llm.SILENCE, llm.CALL_TIMEOUTS = old
+        assert all(s.closed for s in streams if isinstance(s, Stream)), "stream nào cũng phải được đóng"
         return r, m.stats
     two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
     r, st = await ask(Stream(two, pause=0.3))
@@ -193,15 +194,22 @@ async def main():
     assert [(c.id, c.function.name, json.loads(c.function.arguments)["command"]) for c in msg.tool_calls] == [("c0", "run_shell", "ls -la"), ("c1", "run_shell", "pwd")]
     assert (msg.content, msg.reasoning_content, r.usage.prompt_tokens, r.id) == ("đọc", "nghĩ", 100, "chatcmpl-1")
     assert st["timeouts"] == st["too_long"] == 0 and st["latency_s"] > 1.5 and st["first_s"] <= 1.5, ("tổng lâu hơn SILENCE nhưng vẫn chảy đều thì không cắt", st)
-    for bad, want in ((Stream(two, pause=4), (1, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
+    for bad, want in ((Stream(two, pause=9), (0, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
         r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
     r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
-    r, st = await ask(Stream(two, first=2.5), first=4); assert st["timeouts"] == 0 and st["first_s"] >= 2.5, ("mẩu đầu chậm hơn SILENCE nhưng dưới FIRST thì không cắt", st)
-    r, st = await ask(Stream(two, first=5), Stream(two), first=4); assert st["timeouts"] == 1, ("quá FIRST mà chưa có mẩu nào thì cắt", st)
-    r, st = await ask(Stream(two, pause=2.5), Stream(two), first=4); assert st["timeouts"] == 1, ("sau mẩu đầu vẫn cắt khi lặng quá SILENCE", st)
+    # request bị giữ lâu rồi mới trả lời thì không bỏ; treo hẳn thì request dự phòng thay ngay; cả hai cùng treo mới tính là treo
+    old, new = reply("cũ", ("run_shell", {"command": "a"})), reply("mới", ("run_shell", {"command": "b"}))
+    for streams, want in (([Stream(old, first=0.2)], ("cũ", 0, 0)),                                  # nhanh: không gửi thêm
+                          ([Stream(old, first=1.5), Stream(new, first=9)], ("cũ", 1, 0)),            # chỉ chậm: vẫn dùng request cũ
+                          ([Stream(old, first=9), Stream(new, first=0.2)], ("mới", 1, 0)),           # treo: dùng request dự phòng
+                          ([Stream(old, first=9), err(openai.RateLimitError, 429), Stream(new)], ("mới", 1, 1)),     # dự phòng bị 429
+                          ([Stream(old, first=9), Stream(old, first=9), Stream(new)], ("mới", 1, 1))):
+        r, st = await ask(*streams, silence=1.0)
+        got = r.choices[0].message.content, st["backups"], st["timeouts"]
+        assert got == want, (got, want)
     print("ok đọc theo stream")
 
-    llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
+    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0.05)})
     keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
     try:
         await play([err(openai.InternalServerError, 500)] * 2000)
@@ -244,6 +252,23 @@ async def main():
     du = await reminders(100.0, de, "/app/output/a"); assert len(du) == 1 and "CHƯA có file" not in du[0], du
     print("ok nhắc ghi bản nháp")
 
+    # báo xong khi đề có phần mềm mà chưa ghi gì lên đó: hỏi lại đúng một lần; đã gửi form, đề không có web, hoặc quá gấp thì không hỏi
+    web, gui = "Xử lý tại http://shop.local:8080/admin", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"
+    post, get = ("run_shell", {"command": "curl -s -d a=1 http://shop.local:8080/x"}), ("run_shell", {"command": "curl -s http://shop.local:8080/x"})
+    async def untouched(limit, instruction, *calls):
+        agent.TIME_LIMIT = limit
+        try: _, _, seen, t = await play([reply(None, c) for c in calls] + [reply(None, fin)] * 3, instruction)
+        finally: agent.TIME_LIMIT = keep
+        for s in seen: paired(s["messages"])
+        said = [r["content"] for s in t["steps"] for r in (s.get("observation") or {}).get("results", [])]
+        return sum("KHÔNG thay cho thao tác" in x for x in said), sum(x == "OK" for x in said), len(seen)
+    for limit, de, calls, want in ((500.0, web, [get], (1, 1, 3)), (500.0, web, [get, post], (0, 1, 4)), (500.0, "Ghi /app/output/a", [get], (0, 1, 3)), (500.0, gui, [], (0, 1, 2)),
+                                   (100.0, web, [get], (1, 1, 3)), (100.0, web, [post], (0, 1, 2)), (100.0, gui, [], (1, 1, 2)), (29.0, gui, [], (0, 1, 1))):
+        got = await untouched(limit, de, *calls); assert got == want, (limit, de, got, want)
+    for c in ("requests.post(U, data=p)", "curl -sX POST u", "curl -s --data-urlencode a=1 u", "curl -F f=@a u", "s.put(u)", "curl -s u \\\n  -d a=1", "urllib.request.Request(u, data=b)"): assert agent.WRITES.search(c), c
+    for c in ("curl -s -H 'Cookie: a' u -o t.html", "requests.get(u, cookies=c)", "curl -sf u | cut -d: -f1", "data = json.load(f)"): assert not agent.WRITES.search(c), c
+    print("ok hỏi lại khi chưa thao tác")
+
     img = {"type": "image_url", "image_url": {"url": "data:x"}}
     ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
     for i in range(30):
@@ -254,6 +279,14 @@ async def main():
     for m in ms:
         for c in m.get("tool_calls") or []: json.loads(c["function"]["arguments"])
     history.emergency(ms); paired(ms); assert len(ms) <= 14 and ms[1]["content"] == "đề" and ms[3]["role"] == "assistant"
+    assert "Ghi chú của bạn" not in ms[2]["content"], "không có ghi chú thì không thêm gì"
+    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
+    for i in range(20):
+        ms += [{"role": "assistant", "content": f"quy tắc {i}: giảm {i}%", "tool_calls": [{"id": f"e{i}", "function": {"name": "view_image", "arguments": json.dumps({"path": "a", "note": f"bảng {i}."})}}]},
+               {"role": "tool", "tool_call_id": f"e{i}", "content": "z" * 900}]
+    history.emergency(ms); paired(ms); còn = history.notes_of(ms) + ms[2]["content"]
+    assert len(ms) <= 14 and all(f"quy tắc {i}: giảm {i}%" in còn and f"bảng {i}." in còn for i in range(20)), "vượt ngữ cảnh vẫn giữ ghi chú"
+    assert ms[1]["content"] == "đề" and len(history.clip("a" * 50000)) < 6100
     print("ok lược hội thoại")
     # công cụ gui: mảng gửi dạng chuỗi, nhiều ảnh trong một kết quả, ghi chú còn lại sau khi ảnh bị xóa
     assert agent.as_list('[{"type": "shot"}], "zoom": 1}') == [{"type": "shot"}] and agent.as_list([]) is None and agent.as_list("[1,2]") == [1, 2]
@@ -293,12 +326,32 @@ async def main():
             return ExecResult(stdout="ket qua", stderr="", return_code=0)
     xem = ("view_image", {"path": "/a.png"})
     _, _, seen, _ = await play([reply(None, xem, think="chưa xem gì"), reply(None, *[xem] * 13, think="ngưỡng là 37 triệu"), reply("Tôi ghi: hạn mức áp dụng là 52 triệu đồng cho nhóm B", xem, think="suy luận thừa"),
-                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, fin, think="sau lệnh shell"), reply(None, fin)], env=ViewEnv())
+                                reply(None, ("run_shell", {"command": "ls"}), think="x" * 9000 + "CUỐI"), reply(None, xem, think="sau lệnh shell"),
+                                reply(None, ("run_shell", {"command": "ls"}), think="đầu " + "a" * 2500 + " 40 x 526.000 " + "b" * 2500), reply(None, fin), reply(None, fin)], env=ViewEnv())
     ms = seen[-1]["messages"]; nói = [m["content"] for m in ms if m["role"] == "assistant"]; paired(ms)
-    assert history.ELIDED in json.dumps(ms, ensure_ascii=False), "ảnh đầu phải bị lược"
+    cũ = [history.text_of(m) for m in ms if m["role"] == "tool" and "lược bớt" in history.text_of(m)]
+    assert cũ and all(history.IMAGE_ELIDED in x and history.ELIDED not in x for x in cũ), "ảnh đầu phải bị lược, kèm lời chỉ tới ghi chú"
     assert nói[0] == "" and "ngưỡng là 37 triệu" in nói[1] and nói[2].startswith("Tôi ghi") and "suy luận thừa" not in nói[2], nói
-    assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    assert len(nói[3]) < 6100 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú rất dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    assert "40 x 526.000" in nói[5], "phép tính ở giữa ghi chú phải còn"
     print("ok giữ ghi chú đọc ảnh")
+
+    # xem nhiều ảnh một lượt: ảnh được in tên tệp, và nhắc ghi lại theo từng tệp đúng một lần; xem một ảnh thì không
+    class ManyEnv(Env):
+        async def exec(self, command, **kw):
+            if "test -s" not in command: return ExecResult(stdout="ket qua", stderr="", return_code=0)
+            req = json.loads(base64.b64decode(command.split()[-1])); self.cmds.append(req)
+            miss = "mat" in req["path"]
+            return ExecResult(stdout="@@H@@" + json.dumps({"done": 0, "images": [] if miss else [{"mime": "image/png", "data": "QUJD", "label": "a"}],
+                                                           **({"error": "không thấy file"} if miss else {})}), stderr="", return_code=0)
+    def look(*paths): return [("view_image", {"path": x, "note": "n"}) for x in paths]
+    for paths, tag, want in ((["/w/a1.png", "/w/a2.png"], True, "Vừa xem: a1.png, a2.png."), (["/w/a1.png", "/w/mat.png"], True, "CHƯA xem được: mat.png."),
+                             (["/w/mat.png", "/w/a2.png"], True, "CHƯA xem được: mat.png."), (["/w/a1.png"], False, None), (["/w/mat1.png", "/w/mat2.png"], True, None)):
+        env = ManyEnv(); _, _, sent, _ = await play([reply(None, *look(*paths)), reply(None, fin), reply(None, fin)], env=env)
+        ms = sent[-1]["messages"]; tools = [json.dumps(m["content"], ensure_ascii=False) for m in ms if m["role"] == "tool"][:len(paths)]; paired(ms)
+        assert [r["tag"] for r in env.cmds] == [tag] * len(paths), env.cmds
+        assert sum("Vừa xem" in x for x in tools) == (want is not None) and (want is None or want in tools[-1]), (paths, tools)
+    print("ok nhắc ghi lại khi xem nhiều ảnh")
 
     # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
     box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"

@@ -8,7 +8,10 @@ QUY TRÌNH
 2. Rút ra danh sách quy tắc: điều kiện, ngoại lệ, mốc ngày, ngưỡng (từ/đến/vượt), thứ tự ưu tiên khi nhiều lý do cùng đúng, cách làm tròn. Văn bản mới hoặc phụ lục có thể sửa văn bản cũ.
    Quy tắc chuyển một khoản sang kỳ hoặc nhóm khác (khóa sổ, phát sinh muộn, ngày hiệu lực) có HAI chiều: bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới. Khi tính cho một kỳ hay nhóm, lọc trên TOÀN BỘ dữ liệu để gom cả các khoản từ nơi khác chuyển vào, không chỉ xét các đối tượng vốn thuộc kỳ đó.
 3. Đối chiếu từng đối tượng với từng quy tắc. Dùng Python để tính và so khớp, không nhẩm. Con số cộng, trừ hay đếm từ nhiều dòng thì để script tính thẳng từ dữ liệu (đọc file gốc, hoặc bảng số bạn đọc được từ ảnh), không gõ sẵn kết quả nhẩm vào script. So mã bằng nhau tuyệt đối, và in ra từng dòng được tính, từng dòng bị loại kèm lý do để soát.
+   Khi dữ liệu có nhiều múi giờ: đổi mọi mốc giờ sang đúng múi giờ đề yêu cầu, khai báo độ lệch cố định trong script (ví dụ `timezone(timedelta(hours=7))`), mỗi mốc chỉ đổi một lần. Không dùng múi giờ của máy (`astimezone()` không tham số hoặc `tz=None`). In vài dòng giờ gốc cạnh giờ đã đổi để soát.
+   Trước khi chạy script ghi hoặc gửi kết quả: đối chiếu script với danh sách ở bước 2. Mỗi quy tắc, ngoại lệ và mỗi bảng dữ liệu đề yêu cầu đối chiếu phải có dòng xử lý tương ứng trong script; thiếu thì bổ sung rồi mới chạy. Gấp giờ cũng không bỏ quy tắc đã đọc.
 4. Thực hiện đúng những thay đổi được yêu cầu, không thừa. Thao tác ghi thường KHÔNG hoàn tác được: kiểm tra mã, số tiền, lý do trước khi gửi, và không gửi lại nếu chưa kiểm tra lần trước đã thành công chưa.
+   Muốn biết form của phần mềm thì chỉ mở trang để đọc (trang tạo mới, hoặc một bản ghi có sẵn), không tạo bản ghi thử. Bước sau chỉ hiện ra khi đã tạo thì tạo luôn bản ghi đầu tiên bằng dữ liệu thật và làm tiếp trên chính nó: script chạy sau phải dùng lại mã đã có, không tạo lại từ đầu. Hủy bản ghi thừa vẫn để lại dấu vết.
 5. Đọc lại kết quả thật (mở lại file, tải lại trang) rồi mới gọi finish.
 
 CÔNG CỤ TRONG CONTAINER
@@ -65,6 +68,12 @@ NUDGE = "Bạn chưa gọi công cụ. Nếu còn việc thì gọi công cụ �
 STRAY = "[Harness] Có file mới ngoài /app/output: {files}. Nếu đề không yêu cầu tạo thì xóa đi (cần dùng tiếp thì chuyển sang /tmp)."
 EMPTY = ("[Harness] {files} có giá trị rỗng (null hoặc \"\"). Nếu đề không cho phép để trống thì thường là script đọc hoặc lọc sai: "
          "xem lại dòng dữ liệu gốc tương ứng, sửa script rồi chạy lại, và kiểm tra lại cả những mục khác do script đó tính.")
+READ = ("[Harness] Vừa xem: {seen}. Ngay trong lượt này, ghi vào phần nội dung trả lời mỗi tệp một dòng `<tên tệp>: <dữ kiện>`, chép đủ mã, số lượng, đơn giá, ngày, dấu ✓ hay X. "
+        "Lấy tên tệp in ở dải vàng dưới ảnh hoặc nhãn ngay trước ảnh, không suy theo thứ tự. Tệp nào chưa xem thì ghi là chưa xem, không đoán nội dung. Các bước tính sau dùng đúng số đã ghi.")
+UNREAD = " CHƯA xem được: {missed}."
+UNTOUCHED = ("[Harness] Đề có phần mềm hoặc trang web. Mọi thao tác đề yêu cầu ở đó (duyệt, từ chối, sửa, gửi thư...) đã thật sự bấm lưu hoặc gửi chưa? "
+             "Ghi file kết quả KHÔNG thay cho thao tác. Còn thiếu thì làm ngay với những đối tượng đã kết luận được, rồi gọi finish. "
+             "Nếu đã làm đủ, hoặc theo quy tắc thì không phải thao tác gì, hãy gọi finish luôn, đừng thao tác thừa.")
 DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là chưa ghi: có thể đã ghi xong rồi mới rơi cookie lúc chuyển trang. "
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
 DOUBTFUL_CURL = ("[Harness] `curl -X POST -L` gửi lại POST tới trang chuyển tiếp, nên trang vừa in ra KHÔNG cho biết lần ghi có thành công hay không. "
@@ -77,4 +86,5 @@ DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} gi�
 HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
                "đúng tên file và định dạng, rồi gọi finish.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
+IMAGE_ELIDED = "[Ảnh cũ đã được lược bớt. Những gì bạn ghi lại khi đọc vẫn còn trong các lượt trả lời và tham số note phía trên: dùng luôn, chỉ xem lại ảnh khi ghi chú thiếu.]"
 NOTED = "[Ghi chú khi đọc ảnh] "
