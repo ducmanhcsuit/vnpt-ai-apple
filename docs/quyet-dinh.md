@@ -33,7 +33,37 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: Khi một con số đến từ cộng, trừ hay đếm nhiều dòng, harness yêu cầu script tính từ dữ liệu gốc và in dòng được tính, dòng bị loại. Khi file JSON kết quả có giá trị rỗng mà đề không nhắc tới giá trị rỗng, harness nhắc ngay sau lệnh vừa ghi. `bien-the` 9/12 → 10/12, 3/3 2/4 → 3/4 (`20261224-1911-bien-the-h028`)
 - **Lý do**: không còn lượt nào fail vì E10, không task nào giảm. Mẫu nhỏ, chưa đo `dev`/`holdout`; lời nhắc mới kích hoạt một lần, ở một bản nháp để trống mã
 
-### QD-007 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
+### QD-004 · 25/12 · Bài GUI nhiều đối tượng: ép xử lý từng đối tượng ngay khi kết luận được
+- **Trạng thái**: đã thử, bỏ
+- **Bối cảnh**: E7, `b0003`: agent xét xong mọi đơn mới bấm nút đầu tiên rồi hết giờ
+- **Quyết định / Kết quả**: Thêm quy tắc vào prompt GUI và lời nhắc nửa giờ. A/B trên một bài `dev`, mỗi bên 4 lượt: 0/4 và 0/4 (`20261225-0922-congno-goc`, `20261225-0922-congno-sua2`). Số đơn đã xử lý tăng từ 2 lên 5 trên 12, nhưng hai lượt hỏng `answer.json` (trước: không lượt nào)
+- **Lý do**: không thêm lượt đúng. Nút thắt là request treo, khoảng 6 lần mỗi lượt. Bản nhẹ hơn "làm trọn từng đối tượng" cũng không được model làm theo (`20261225-0807-d6gui-hetgio`)
+
+### QD-005 · 25/12 · Bản nộp: 0.3.0 = 0.2.8 + đọc theo stream + hai bản sửa cho vòng 2
+- **Trạng thái**: tạm chọn, chờ đo đủ 100 task trên leaderboard
+- **Bối cảnh**: vòng 2 chạy task không có mạng và không chạy lại khi gateway lỗi ([luật chơi](luat-choi-ky-thuat.md))
+- **Quyết định / Kết quả**: Khi nhận câu trả lời, harness đọc theo stream và chỉ cắt khi im lặng 12 giây hoặc quá 45 giây. Khi chuẩn bị môi trường, harness cài thư viện từ gói mang theo. Khi gateway hỏng sau khi đã làm được một phần, harness giữ phần đó và kết thúc êm. Chưa đưa vào: phần 0.2.9, nhắc giờ (E7), chống gửi trùng khi script hỏng
+- **Lý do**: A/B xen kẽ trên dev, stream 14/20 và 0.2.8 8/20 (p = 0,11). `bien-the` 9/12 và 10/12. Thêm 0.2.9 thì gộp hai tập 15/24, thấp hơn 18/24 của stream. Cái giá: token tăng 16 đến 24% trên dev
+
+### QD-010 · 25/12 · Gateway lặng thì gửi request dự phòng, chưa bỏ request cũ (0.3.1)
+- **Trạng thái**: tạm chọn, chờ batch 100 task
+- **Bối cảnh**: E7, `20261225-2257-gui-vong2-h030`: 11 lần cắt ở giây 12, hết giờ khi còn một đơn. Đo 26 request không cắt lúc 23:15: 14 cái bị gateway giữ 10-12 giây rồi vẫn trả lời, 9 cái trả lời sau 1-3 giây, 3 cái 429, không cái nào treo
+- **Quyết định / Kết quả**: Khi gateway im lặng quá 12 giây, harness gửi thêm một request dự phòng, giữ request cũ và dùng cái có mẩu đầu trước; cả hai lặng thêm 12 giây nữa mới coi là treo và đổi model. Điều kiện Vòng 2: 1/2 (0.3.0) → 5/5 (0.3.1)
+- **Lý do**: cắt ở giây 12 bỏ đúng những câu trả lời sắp về. Request treo hẳn vẫn được thay ở giây 12 như trước. Cái giá: token của request bị bỏ không nằm trong số harness báo. Mẫu nhỏ, chưa A/B cùng giờ, nên chưa tách được phần do gateway đỡ chậm
+
+### QD-008 · 26/12 · Bản 0.3.3 (chụp sẵn màn hình đầu, điền form trong một lần gọi, gửi hai request cùng lúc): chưa giữ
+- **Trạng thái**: chưa kết luận, cần đo lại lúc gateway chậm
+- **Bối cảnh**: E7 ở các bài GUI. A/B xen kẽ 0.3.3 và 0.3.1 trên 6 bài GUI của dev, 13:11-14:14 ngày 26/12
+- **Quyết định / Kết quả**: Hai bản cùng đúng 6/6, không lượt nào hết giờ; 0.3.3 mất 435 giây và 31,5 bước, 0.3.1 mất 427 giây và 31,7 bước. Không đạt tiêu chí đặt trước (ít hết giờ hơn hoặc nhanh hơn rõ), nên bản nộp vẫn là 0.3.1
+- **Lý do**: Hai thay đổi về bước không làm giảm số bước. Phần gửi hai request chỉ bật khi gateway hay giữ request, mà lúc đo mẩu đầu tới sau 2-3 giây (`b0004`: khoảng 10 giây), nên chưa được thử. Bản vá nằm ở nhánh `harness-0.3.3`, chưa commit
+
+### QD-009 · 26/12 · Không chuyển bài dễ sang V Swift
+- **Trạng thái**: chốt cho vòng này
+- **Bối cảnh**: 8 bài dev không có GUI, dưới 300 giây và cho kết quả giống nhau ở cả ba batch, chạy lại 2 lượt chỉ bằng V Swift. Ngưỡng đặt trước: ít nhất 15/16 lượt giống
+- **Quyết định / Kết quả**: 14/16. Một bài sai cả hai lượt: V Swift bỏ qua phiếu ghi "Đề nghị hủy bị bác, chấp thuận sửa điểm" (E1). Giữ V Pro làm model chính cho mọi bài
+- **Lý do**: Token không giảm (130k và 218k mỗi lượt, V Pro 114k ở `b0004`). Có vẻ nhanh hơn `b0004` nhưng khác giờ đo nên không so được. Bài ngắn vốn không hết giờ, nên đổi model chỉ thêm rủi ro sai
+
+### QD-006 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
 - **Trạng thái**: chốt
 - **Bối cảnh**: E1, run `20261226-vi-du-h025`: quy ước có phiếu hoàn lập sau khóa sổ thì không trừ vào kỳ của đơn mà trừ vào tháng lập phiếu; agent làm chiều "bỏ khỏi kỳ cũ" nhưng chỉ lọc phiếu hoàn của các đơn thuộc kỳ đang hỏi, nên sót khoản từ kỳ trước chuyển vào
 - **Quyết định / Kết quả**: Khi quy tắc chuyển một khoản sang kỳ hoặc nhóm khác, harness nhắc bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới, lọc trên toàn bộ dữ liệu. d1 0/1 → 2/3 (`20261226-d1-h031`); 5 task ví dụ còn lại 5/5 (`20261226-vi-du-h031`)
@@ -54,3 +84,33 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Kiểm offline**: 51 lần từ chối vì địa chỉ trong 666 lượt cũ (không gồm holdout): 41 lần gọi `curl` tới địa chỉ lạ vẫn bị chặn, 10 lần chỉ sửa file cấu hình nay được chạy
 - **Chạy thử 28/12**: d3.sua-cau-hinh.s0100 và s0102, mỗi bài một lượt: không còn lần từ chối nào, cả hai gọi finish, file kết quả giống `b0004` và `b0005`
 - **Giới hạn**: lệnh vừa sửa file có địa chỉ lạ vừa gọi mạng tới địa chỉ hợp lệ vẫn bị từ chối. Chạy một script có sẵn với địa chỉ lạ làm tham số (`python3 a.py http://...`) thì không còn bị chặn; chưa thấy lượt cũ nào làm vậy
+### QD-007 · 26/12 · Chờ mẩu trả lời đầu tiên tới 20 giây, tách khỏi ngưỡng im lặng 12 giây
+- **Trạng thái**: chốt
+- **Bối cảnh**: E7, batch `b0003` chạy trên máy đội (0.3.1): 25/100 bài không gọi finish. Thời gian tới mẩu đầu của 1.547 lần gọi thành công có hai cụm, 1–5 s và 10–12 s (trống 6–9 s); 823 lần gọi bị cắt ở 12 s rồi gửi lại từ đầu
+- **Quyết định / Kết quả**: trước mẩu đầu chờ `FIRST` = 20 s; sau mẩu đầu vẫn cắt khi lặng quá `SILENCE` = 12 s. 6 bài dev hết giờ: request bị cắt 74 → 17, gọi finish 1/6 → 4/6, có file kết quả 4/6 → 6/6 (`20261226-do-h032`)
+- **Lý do**: cắt sớm chỉ có lợi khi request treo hẳn; ở đây đa số lần cắt là oan. Lưu ý: lúc đo lại, gateway không còn cụm 10 s (mẩu đầu chậm nhất 6,4 s), nên một phần cải thiện có thể do gateway, không hẳn do bản sửa
+- **Còn lại**: chờ nhịp 113–300 s mỗi bài. Nguyên nhân là hạn mức token của V Pro ở vòng 1: 53.300 token/phút, trong khi mỗi lần gọi gửi 20–40 nghìn token, nên V Pro chỉ nhận khoảng 2 lần gọi/phút cho cả đội ([API] mục 3.8, xem [luật chơi](luat-choi-ky-thuat.md)). Lúc bão hòa, lượng token đo được là 54–68 nghìn/phút, khớp với trần đó. Vòng 2 hạn mức tính riêng từng task (300.000 token/phút chung ba model) nên nút thắt này không còn. (Bản ghi trước kết luận nhầm là giới hạn theo số request, viết trước khi đọc tài liệu API v1.2.)
+
+### QD-011 · 26/12 · Bản 0.3.5: gộp `main` với nhánh 0.3.x, hai lời nhắc mới
+- **Trạng thái**: đã đo `bien-the`, thay bởi QD-014
+- **Bối cảnh**: `main` và nhánh đo cùng mang tên 0.3.2 nhưng khác cách chờ gateway. `b0004` (89,6 điểm) có bài báo xong khi chưa thao tác trên phần mềm (E5, E7) và bài script bỏ quy tắc đã đọc (E1)
+- **Quyết định / Kết quả**: Giữ request dự phòng (đã chạy đủ 100 bài ở `b0004`), không dùng cách chờ 20 giây (QD-007). Lấy từ `main` phần chống gửi trùng khi `curl -X POST -L`. Khi agent báo xong mà chưa ghi gì lên phần mềm hoặc web đề nêu, harness hỏi lại một lần. Trước khi chạy script ghi kết quả, harness yêu cầu đối chiếu script với danh sách quy tắc
+- **Lý do**: bản này chứa lại hai phần của 0.2.9 mà QD-005 từng để ngoài, vì 0.2.9 + stream đo được 15/24, stream 18/24. Mẫu nhỏ nên chưa rõ có hại thật không: phải đo `bien-the` trước khi nộp. Bài hết giờ khi còn dưới 30 giây thì lời hỏi lại không cứu được
+
+### QD-012 · 26/12 · Bản 0.3.6: gắn tên tệp lên ảnh, bắt ghi lại điều đã đọc, không tạo bản ghi thử
+- **Trạng thái**: đã đo `bien-the`, thay bởi QD-014
+- **Bối cảnh**: run `20261226-1815-bien-the-h035`, E9 3 lượt và E1 1 lượt. Có lượt xem 5 ảnh cùng lúc rồi chép nội dung lệch đi một tệp, và ghi kết quả cho tệp chưa hề xem. Có lượt tạo bản ghi trống để dò form rồi tạo lại, lỗi này gặp lần thứ hai
+- **Quyết định / Kết quả**: Khi model xem từ hai ảnh trong một lượt, harness in tên tệp ở dải vàng dưới mỗi ảnh, liệt kê tệp vừa xem và tệp chưa xem được, và yêu cầu ghi mỗi tệp một dòng dữ kiện trước khi tính. Khi cần biết form, harness yêu cầu chỉ mở trang để đọc; đã tạo bản ghi thì làm tiếp trên chính nó
+- **Lý do**: dải nằm dưới ảnh để tọa độ phóng to không đổi; xem một ảnh thì không gắn. Quy tắc về form chỉ là lời nhắc trong prompt, harness không chặn được. Đọc nhầm nội dung của một ảnh đúng tên thì bản này không sửa
+
+### QD-013 · 27/12 · Bản 0.3.7: giữ trọn ghi chú đọc ảnh khi lược hội thoại
+- **Trạng thái**: đã đo `bien-the`, thay bởi QD-014
+- **Bối cảnh**: run `20261227-0113-bien-the-h036` (9/12). Một lượt đã tính đúng mức giảm giá trong ghi chú đọc ảnh, nhưng harness cắt ghi chú còn 1.500 ký tự và bỏ khúc giữa, nên lần tính sau quên mức giảm. Dòng báo "đã được lược bớt" đặt ở chỗ ảnh cũ còn làm model tưởng ghi chú cũng mất và tốn một lượt dựng lại quy tắc
+- **Quyết định / Kết quả**: Khi lược ảnh cũ, harness giữ ghi chú đọc ảnh tới 6.000 ký tự và nói rõ ghi chú vẫn còn ở phía trên. Khi vượt ngữ cảnh phải bỏ các bước cũ, harness gom ghi chú của model lại thay vì bỏ hết
+- **Lý do**: trong 36 lượt `bien-the`, 38 trên 216 ghi chú dài hơn 1.500 ký tự, chỉ 2 dài hơn 6.000. Mỗi lượt thêm trung bình khoảng 2.300 ký tự vào hội thoại. Bản này không giúp lượt hết giờ do gateway nghẽn
+
+### QD-014 · 27/12 · Bản 0.3.8: quay về 0.3.2, chỉ thêm ba quy tắc ngắn trong prompt
+- **Trạng thái**: chưa chốt; đo xen kẽ `bien-the` 10/12, 0.3.2 được 11/12 (`20261227-1258-bien-the-ab-h038-h032`)
+- **Bối cảnh**: đo xen kẽ `bien-the` (`20261227-0243-bien-the-ab-h037-h032`): 0.3.7 được 7/12, 0.3.2 được 9/12. Hai lượt của 0.3.2 viết thư không dấu (E2), một trong đó còn tạo bản ghi thử (E1); 0.3.7 không gặp lỗi nào trong hai lỗi này
+- **Quyết định / Kết quả**: Khi viết nội dung tiếng Việt, harness viết đủ dấu và chép nguyên văn mẫu câu của đề. Khi dữ liệu có nhiều múi giờ, harness đổi bằng độ lệch cố định. Khi cần biết form, harness chỉ mở trang để đọc, không tạo bản ghi thử. Bỏ khỏi bản này các phần khác của 0.3.5, 0.3.6, 0.3.7: lời hỏi lại khi chưa thao tác, yêu cầu đối chiếu script với quy tắc, chống gửi trùng khi `curl -X POST -L`, dải tên tệp dưới ảnh, ghi chú đọc ảnh dài
+- **Lý do**: chênh 2 lượt trên 12 chưa đủ kết luận 0.3.7 kém hơn, nhưng không có dấu hiệu tốt hơn, trong khi model viết nhiều hơn 19%. Phần đã bỏ chỉ thêm lại khi đo riêng thấy có lợi

@@ -459,6 +459,11 @@ async def main():
     finally: agent.LEDGER = led
     assert agent.guard_notes([]) == "" == agent.guard_notes(["ghi\tPOST /b"] * 5), "ghi hàng loạt thì không liệt kê"
     print("ok lời nhắc khi ghi")
+    # ba quy tắc ngắn có mặt trong prompt gửi đi, ở cả đề có màn hình lẫn không
+    for de in ("đề", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"):
+        _, _, seen, _ = await play([reply(None, fin)] * 2, de); system = seen[0]["messages"][0]["content"]
+        for rule in ("phải viết đủ dấu", "độ lệch cố định", "không tạo bản ghi thử"): assert rule in system, (de, rule)
+    print("ok ba quy tắc ngắn")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
 
 

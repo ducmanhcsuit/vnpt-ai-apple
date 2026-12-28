@@ -1,4 +1,32 @@
-# Tiến độ (cập nhật 24/12/2026)
+# Tiến độ (cập nhật 26/12/2026)
+
+## Harness 0.3.8: 0.3.2 cộng ba quy tắc ngắn, đo xen kẽ `bien-the` 10/12 so với 11/12 của 0.3.2, chưa chốt (27/12/2026)
+
+Nhánh `harness-0.3.8`, tách từ `main`; thư mục `harness/` và `tests/` lấy lại từ 0.3.4 (0.3.2 cộng hai quy tắc), thêm quy tắc không tạo bản ghi thử. Xem QD-014 trong [quyet-dinh.md](quyet-dinh.md). Phân tích: `eval/runs/20261227-1258-bien-the-ab-h038-h032/phan-tich.md`. Việc tiếp theo: đo xen kẽ với 0.3.2 trên các bài web của `dev`, rồi `holdout`.
+
+## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, đo xen kẽ `bien-the` 7/12 so với 9/12 của 0.3.2, không giữ (27/12/2026)
+
+Nhánh `harness-0.3.7`, tách từ 0.3.6, xem QD-013 trong [quyet-dinh.md](quyet-dinh.md). Phân tích: `eval/runs/20261227-0243-bien-the-ab-h037-h032/phan-tich.md`.
+
+## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, đo `bien-the` 9/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.6`, tách từ 0.3.5, xem QD-012 trong [quyet-dinh.md](quyet-dinh.md). Nguồn lỗi: run `20261226-1815-bien-the-h035` (8/12). Dải tên tệp dưới ảnh đã chạy thử bằng ImageMagick thật trong image môi trường của BTC. Đo `bien-the`: 9/12 (0.3.2 được 9/12, 0.3.5 được 8/12), cả ba lượt sai đều hết giờ khi gateway nghẽn (`20261227-0113-bien-the-h036`).
+
+## Harness 0.3.5: đã gộp `main` với 0.3.4, đo `bien-the` 8/12, chưa giữ (26/12/2026)
+
+Nhánh `harness-0.3.5`, xem QD-011 trong [quyet-dinh.md](quyet-dinh.md). QD-006, QD-008, QD-009 đang nằm ở bản chưa commit của cây chính. Đo `bien-the`: 8/12 (0.3.2 được 9/12), ba lượt sai do đọc nhầm ảnh, một do tạo đơn thử (`20261226-1815-bien-the-h035`).
+
+## Harness 0.3.4: đã thêm hai quy tắc, test offline đạt, CHƯA đo trên gateway (26/12/2026)
+
+Nhánh `harness-0.3.4`, tách từ 0.3.2, chỉ đổi prompt. Hai quy tắc:
+- E2: khi viết nội dung tiếng Việt gửi đi hoặc ghi ra, harness viết đủ dấu và chép nguyên văn dòng mẫu của đề. Lấy lại đúng một dòng từ 0.2.9, không lấy các thay đổi khác của bản đó.
+- E10: khi dữ liệu có nhiều múi giờ, harness đổi thẳng sang múi giờ đề yêu cầu bằng độ lệch cố định, không dùng múi giờ của máy, và in giờ gốc cạnh giờ đã đổi để soát.
+
+Nguồn lỗi: run `20261226-1212-bien-the-h032` (9/12). Việc tiếp theo: khi có hạn mức mới, đo `bien-the` 4 task × 3 lần so với 9/12, rồi `dev` và `holdout`, sau đó mới quyết định giữ hay bỏ. Số 0.3.3 thuộc bản thử GUI, chưa giữ, không nằm trong bản này.
+
+## Harness 0.2.9: đã đo, CHƯA chốt giữ hay bỏ, chưa commit (25/12/2026)
+
+Sửa E3 qua `curl -X POST -L` và E2 (viết thư không dấu). 6 task ví dụ BTC đúng 6/6 (`20261225-0751-vi-du-h029`). `bien-the` 10/12 → 9/12 (`20261225-0650-bien-the-h029`): đơn hàng B2B 1/3 → 3/3, nhưng nhật ký 3/3 → 1/3 và bảo hành 3/3 → 2/3. Ba lượt fail không có dấu hiệu do sửa đổi mới, nhưng mẫu nhỏ nên chưa loại trừ được. Việc tiếp theo: chạy lặp thêm hai task bị giảm rồi quyết định. Xem `eval/runs/20261225-0650-bien-the-h029/phan-tich.md`.
 
 ## Harness 0.2.8: đã đo trên biến thể, chốt giữ, QD-003 (24/12/2026)
 
