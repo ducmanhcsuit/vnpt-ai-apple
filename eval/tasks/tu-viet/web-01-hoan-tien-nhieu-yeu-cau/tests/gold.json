@@ -1,0 +1,66 @@
+{
+ "answer": {
+  "YC-2411": {
+   "status": "DONE",
+   "refund_vnd": 2835000,
+   "reason_code": null
+  },
+  "YC-2418": {
+   "status": "PARTIAL",
+   "refund_vnd": 1290000,
+   "reason_code": "QUA_HAN"
+  },
+  "YC-2423": {
+   "status": "DONE",
+   "refund_vnd": 1025000,
+   "reason_code": null
+  },
+  "YC-2427": {
+   "status": "PARTIAL",
+   "refund_vnd": 532000,
+   "reason_code": "DA_HOAN"
+  },
+  "YC-2430": {
+   "status": "REFUSED",
+   "refund_vnd": 0,
+   "reason_code": "KHONG_LOI"
+  }
+ },
+ "refunds": [
+  {
+   "order_id": "DH-12411",
+   "sku": "NC-AF55",
+   "amount": 1935000,
+   "reason": "Hàng lỗi",
+   "ticket": "YC-2411"
+  },
+  {
+   "order_id": "DH-12411",
+   "sku": "AD-K17",
+   "amount": 900000,
+   "reason": "Hàng lỗi",
+   "ticket": "YC-2411"
+  },
+  {
+   "order_id": "DH-12418",
+   "sku": "BT-IH20",
+   "amount": 1290000,
+   "reason": "Hàng lỗi",
+   "ticket": "YC-2418"
+  },
+  {
+   "order_id": "DH-12423",
+   "sku": "MX-B15",
+   "amount": 1025000,
+   "reason": "Giao sai hàng",
+   "ticket": "YC-2423"
+  },
+  {
+   "order_id": "DH-12427",
+   "sku": "QD-S16",
+   "amount": 532000,
+   "reason": "Hàng lỗi",
+   "ticket": "YC-2427"
+  }
+ ]
+}

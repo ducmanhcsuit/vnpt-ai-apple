@@ -1,4 +1,8 @@
-# Tiến độ (cập nhật 26/12/2026)
+# Tiến độ (cập nhật 28/12/2026)
+
+## Harness 0.3.11: hai sửa đổi cho E7, test offline đạt, CHƯA đo trên gateway, chưa commit (28/12/2026)
+
+Xem QD-017 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: đo xen kẽ từng thay đổi với bản trước trên các bài GUI của `dev`, mỗi bên ít nhất 3 lượt, rồi `dev` và `holdout`.
 
 ## Harness 0.3.8: 0.3.2 cộng ba quy tắc ngắn, đo xen kẽ `bien-the` 10/12 so với 11/12 của 0.3.2, chưa chốt (27/12/2026)
 

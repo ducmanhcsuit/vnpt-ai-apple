@@ -23,6 +23,7 @@ Người: dùng mã vai A–E theo mục 3 của [kế hoạch](ke-hoach-thi-dau
 | Điền [luat-choi-ky-thuat.md](luat-choi-ky-thuat.md) sau khai mạc | E | 22/12 |
 | Khảo sát 3 model bằng bộ probe cố định | A | 22/12 |
 | Chia 100 task public thành `dev`/`holdout`, ghi `split.json` | D | 22/12 |
+| Chạy harness 3 lần trên 3 task tự viết dạng d6 (hoàn tiền, mã giảm giá, công tác phí) trong `eval/tasks/tu-viet/`, rồi phân tích lỗi | A | Cần `.env.team`. Task sinh bằng `eval/gen_d6.py`; nhóm d6 có giải riêng của GAPV |
 
 ## Xong gần đây
 

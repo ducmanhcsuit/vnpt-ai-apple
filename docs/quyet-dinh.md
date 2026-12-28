@@ -114,3 +114,10 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: đo xen kẽ `bien-the` (`20261227-0243-bien-the-ab-h037-h032`): 0.3.7 được 7/12, 0.3.2 được 9/12. Hai lượt của 0.3.2 viết thư không dấu (E2), một trong đó còn tạo bản ghi thử (E1); 0.3.7 không gặp lỗi nào trong hai lỗi này
 - **Quyết định / Kết quả**: Khi viết nội dung tiếng Việt, harness viết đủ dấu và chép nguyên văn mẫu câu của đề. Khi dữ liệu có nhiều múi giờ, harness đổi bằng độ lệch cố định. Khi cần biết form, harness chỉ mở trang để đọc, không tạo bản ghi thử. Bỏ khỏi bản này các phần khác của 0.3.5, 0.3.6, 0.3.7: lời hỏi lại khi chưa thao tác, yêu cầu đối chiếu script với quy tắc, chống gửi trùng khi `curl -X POST -L`, dải tên tệp dưới ảnh, ghi chú đọc ảnh dài
 - **Lý do**: chênh 2 lượt trên 12 chưa đủ kết luận 0.3.7 kém hơn, nhưng không có dấu hiệu tốt hơn, trong khi model viết nhiều hơn 19%. Phần đã bỏ chỉ thêm lại khi đo riêng thấy có lợi
+
+### QD-017 · 28/12 · Bản 0.3.11: sắp hết giờ thì thao tác trước, bài GUI gọi lại V Pro lâu hơn mới đổi model
+- **Trạng thái**: đã sửa trên `main` (0.3.10 cộng ba quy tắc của 0.3.8), test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: E7, `b0004`: ba bài hết giờ khi đã biết đáp án đủ hoặc gần đủ nhưng chưa bấm nút hay gửi thư, trong khi lời nhắc cuối giờ chỉ bảo ghi file. V Swift làm thay ở bài GUI bấm trượt và gõ nhầm ô
+- **Quyết định / Kết quả**: (1) Khi sắp hết giờ mà đề yêu cầu thao tác, harness nhắc thao tác trước, rồi ghi file, rồi finish (`prompts.py`). (2) Khi bài làm qua màn hình, harness gọi lại V Pro và chỉ đổi model sau 4 lần lỗi liên tiếp, trước là 2 (`GUI_STICK`). Phải đo riêng từng thay đổi
+- **Lý do**: không gán model theo tên bài vì Private Test có bài mới, và trái luật cứng 1. Không bỏ hẳn dự phòng vì vòng 2 BTC không chạy lại lượt hỏng do gateway. Đổi model không phải nguyên nhân chính của hết giờ: trên `dev`, `b0005` không đổi lần nào mà 15 bài không gọi finish, `b0004` có 51 bước đổi và 9 bài
+- **Giới hạn**: nếu V Pro treo thật thì bài GUI mất thêm khoảng 25 giây trước khi có model dự phòng

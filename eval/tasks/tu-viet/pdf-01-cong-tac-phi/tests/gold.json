@@ -1,0 +1,15 @@
+{
+ "answer": {
+  "duyet": {
+   "DN-96102": 6750000,
+   "DN-96105": 3570000,
+   "DN-96116": 3925000
+  },
+  "tu_choi": {
+   "DN-96108": "QUA_HAN_NOP",
+   "DN-96111": "SAI_QUYET_DINH",
+   "DN-96114": "THIEU_QUYET_DINH"
+  },
+  "tong_duyet": 14245000
+ }
+}

@@ -19,9 +19,10 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, output_check, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.8"
+VERSION = "0.3.11"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
+GUI_STICK = 4             # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
@@ -352,7 +353,8 @@ class VnptAgent(BaseAgent):
         conn = self.model_connection
         self.llm = LLM(conn.resolved_base_url, conn.api_key, models, self.logger.info)
         tools = [*BASE_TOOLS[:2], GUI_TOOL, BASE_TOOLS[2]] if self.gui else BASE_TOOLS
-        # V Swift và V Flash định vị nút trên ảnh không chính xác nên chỉ là phương án dự phòng
+        # V Swift và V Flash định vị nút trên ảnh không chính xác nên chỉ là phương án dự phòng,
+        # và task GUI gọi lại V Pro lâu hơn rồi mới đổi. Vẫn giữ dự phòng vì vòng 2 BTC không chạy lại lượt hỏng do gateway.
         order = ["v-pro", "v-swift", "v-flash"]
         self.traj = Trajectory(self.logs_dir / "trajectory.json", models.get("v-pro", names[0]), tools, self.session_id)
         system = prompts.SYSTEM + (prompts.GUI if self.gui else "")
@@ -375,7 +377,8 @@ class VnptAgent(BaseAgent):
                     messages.append({"role": "user", "content": remind.format(left=int(left))})
             history.compact(messages, used, BUDGET)
             try:
-                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice)
+                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice,
+                                               stick=GUI_STICK if self.gui else 2)
             except ContextTooLong as e:
                 self.logger.warning("ngữ cảnh quá dài: %s", e)
                 if len(messages) <= 3:

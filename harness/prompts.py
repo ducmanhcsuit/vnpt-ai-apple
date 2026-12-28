@@ -75,12 +75,14 @@ UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không
               'phần đã ghi xong sẽ không bị ghi trùng. Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
 WRITTEN = "[Harness] Đã ghi thật, script sau dùng lại kết quả này, không tạo lại:\n{writes}"
 WRONG = "[Harness] Đối chiếu file kết quả với đề bằng code, còn sai:\n{problems}\nSửa file rồi gọi finish lại. Nếu đề thật sự yêu cầu như hiện tại thì gọi finish lại luôn."
-HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
+ACT_FIRST = ("Nếu đề yêu cầu thao tác trên phần mềm hoặc web (bấm nút, lưu, gửi thư) mà còn việc chưa làm thì làm TRƯỚC, ngay lượt này, với những đối tượng đã đủ dữ kiện; "
+             "form đã điền đúng thì bấm gửi luôn, không kiểm tra thêm, và không gửi lại việc đã ghi xong. ")
+HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay. " + ACT_FIRST + "Sau đó ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
 HALF = "[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây. Nếu đã đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), việc kiểm tra lại để sau cùng."
 DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây, mà /app/output CHƯA có file nào. Ngừng đọc thêm tài liệu phụ và ngừng xử lý lại ảnh. "
          "Chốt từ những gì đã biết và ghi bản đầu tiên của kết quả ngay trong một hai lượt tới, đúng tên file và định dạng đề yêu cầu. "
          "Thao tác không hoàn tác được trên phần mềm thì làm trước với những đối tượng đã đủ dữ kiện. Sau đó mới xem tiếp chỗ còn thiếu và sửa lại.")
-HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
-               "đúng tên file và định dạng, rồi gọi finish.")
+HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa. " + ACT_FIRST +
+               "Ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, trong cùng lượt đó hoặc ngay lượt sau, rồi gọi finish.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
 NOTED = "[Ghi chú khi đọc ảnh] "

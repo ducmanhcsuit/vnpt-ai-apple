@@ -228,6 +228,11 @@ async def main():
     e = err(openai.InternalServerError, 500)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)])
     assert [s["model"] for s in seen] == ["x/v-pro", "x/v-pro", "x/v-swift", "x/v-pro"], ("5xx hai lần thì đổi model", [s["model"] for s in seen])
+    man = "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"
+    _, _, seen, _ = await play([e] * 3 + [reply(None, fin)] * 2, man)
+    assert {s["model"] for s in seen} == {"x/v-pro"}, ("task GUI: lỗi ba lần vẫn gọi lại V Pro", [s["model"] for s in seen])
+    _, _, seen, _ = await play([e] * 4 + [reply(None, fin)] * 2, man)
+    assert [s["model"] for s in seen] == ["x/v-pro"] * 4 + ["x/v-swift", "x/v-pro"], ("task GUI: V Pro hỏng hẳn thì vẫn có dự phòng", [s["model"] for s in seen])
     clock = Clock(); e = err(openai.RateLimitError, 429)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)], pace=llm.Pace(clock=clock, sleep=clock.sleep))
     assert {s["model"] for s in seen} == {"x/v-pro"} and clock.t > 4, "429 thì chờ, không đổi model"
@@ -258,6 +263,7 @@ async def main():
     assert await reminders(200.0, "Duyệt đơn trên phần mềm", "") == [] and await reminders(500.0, de, "") == []
     gap = await reminders(100.0, de, ""); assert len(gap) == 1 and "CHƯA có file" in gap[0] and "Còn khoảng" in gap[0], gap
     du = await reminders(100.0, de, "/app/output/a"); assert len(du) == 1 and "CHƯA có file" not in du[0], du
+    for m in (gap[0], du[0]): assert -1 < m.index("bấm nút") < m.index("hi kết quả đầy đủ nhất") < m.index("gọi finish"), ("sắp hết giờ: thao tác trước, ghi file sau, finish cuối", m)
     print("ok nhắc ghi bản nháp")
 
     img = {"type": "image_url", "image_url": {"url": "data:x"}}

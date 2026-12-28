@@ -175,8 +175,8 @@ class LLM:
         msg = NS(content="".join(content) or None, reasoning_content="".join(thought) or None, tool_calls=[calls[i] for i in sorted(calls)] or None)
         return NS(id=rid, usage=usage, choices=[NS(finish_reason=finish, message=msg)])
 
-    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192):
-        """order: tên ngắn các model theo thứ tự ưu tiên. Hết giờ thì ném lỗi gateway cuối cùng."""
+    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2):
+        """order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
         fails, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0.0, None
         while True:
@@ -189,8 +189,8 @@ class LLM:
                 if last is None or (isinstance(last, openai.RateLimitError) and self.answered):
                     raise asyncio.TimeoutError("hết thời gian")
                 raise last
-            # hai lần lỗi liên tiếp (không tính 429) thì đổi model
-            short = order[(fails // 2) % len(order)]
+            # đủ stick lần lỗi liên tiếp (không tính 429) thì đổi model
+            short = order[(fails // stick) % len(order)]
             try:
                 r = await self.ask(min(CALL_TIMEOUTS[min(fails, 2)], left),
                     model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
@@ -217,7 +217,7 @@ class LLM:
                 if isinstance(e, openai.APITimeoutError):       # đang trả lời mà bị cắt vì quá dài thì không phải treo
                     slow = time.monotonic() - sent >= min(CALL_TIMEOUTS[min(fails, 2)], left) - 0.5
                     hung, long = hung + (not slow), long + slow
-                    fails += self.backups       # cả hai request cùng lặng thì tính là hai lần lỗi, đổi model ngay
+                    fails += self.backups       # cả hai request cùng lặng thì tính là hai lần lỗi
             spares += self.backups
             fails += 1
             self.log(f"[llm] {short}: {type(last).__name__}: {str(last)[:160]} (lần {fails})")
