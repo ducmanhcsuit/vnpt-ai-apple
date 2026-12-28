@@ -7,7 +7,7 @@ eval/log/
 # Bí mật
 .env
 .env.*
-api-keys.json
+api-keys*.json
 # Gói chuyển máy: bên trong có .env.team
 vnpt_track2_2026_chuyen_may_tar*
 
