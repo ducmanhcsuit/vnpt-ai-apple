@@ -66,6 +66,12 @@ EMPTY = ("[Harness] {files} có giá trị rỗng (null hoặc \"\"). Nếu đ�
          "xem lại dòng dữ liệu gốc tương ứng, sửa script rồi chạy lại, và kiểm tra lại cả những mục khác do script đó tính.")
 DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là chưa ghi: có thể đã ghi xong rồi mới rơi cookie lúc chuyển trang. "
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
+REPEATED = ("[Harness] {n} lần gửi dưới đây trùng với lần đã ghi thành công ở lệnh trước, nên KHÔNG gửi lại mà trả về kết quả cũ. Dùng tiếp mã cũ:\n{writes}\n"
+            'Chỉ khi thật sự cần ghi thêm một lần nữa mới gửi kèm headers={{"X-Gui-Lai": "1"}}.')
+UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không dấu:\n{writes}\nViết lại đủ dấu, chép nguyên văn dòng mẫu của đề, rồi chạy lại script; "
+              'phần đã ghi xong sẽ không bị ghi trùng. Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
+WRITTEN = "[Harness] Đã ghi thật, script sau dùng lại kết quả này, không tạo lại:\n{writes}"
+WRONG = "[Harness] Đối chiếu file kết quả với đề bằng code, còn sai:\n{problems}\nSửa file rồi gọi finish lại. Nếu đề thật sự yêu cầu như hiện tại thì gọi finish lại luôn."
 HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
 HALF = "[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây. Nếu đã đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), việc kiểm tra lại để sau cùng."
 DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây, mà /app/output CHƯA có file nào. Ngừng đọc thêm tài liệu phụ và ngừng xử lý lại ảnh. "

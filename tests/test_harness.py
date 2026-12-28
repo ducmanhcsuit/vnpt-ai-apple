@@ -128,6 +128,68 @@ async def busy_gateway(cap, minutes, counts_rejected=False, workers=2):
     return ok / minutes, bad
 
 
+async def stream():
+    sleep = asyncio.sleep; llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0)})
+    # đọc theo stream: chỉ cắt khi im lặng, câu trả lời dài vẫn đang chạy thì chờ tới giới hạn tổng
+    async def ask(*streams, silence=1.5, limits=(20, 20, 20), seconds=30):
+        todo, old = list(streams), (llm.SILENCE, llm.CALL_TIMEOUTS)
+        async def create(**kw):
+            assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
+            x = todo.pop(0)
+            if isinstance(x, Exception): raise x
+            return x
+        m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
+        llm.SILENCE, llm.CALL_TIMEOUTS = silence, limits
+        try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
+        finally: llm.SILENCE, llm.CALL_TIMEOUTS = old
+        assert all(s.closed for s in streams if isinstance(s, Stream)), "stream nào cũng phải được đóng"
+        return r, m.stats
+    two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
+    r, st = await ask(Stream(two, pause=0.3))
+    msg = r.choices[0].message
+    assert [(c.id, c.function.name, json.loads(c.function.arguments)["command"]) for c in msg.tool_calls] == [("c0", "run_shell", "ls -la"), ("c1", "run_shell", "pwd")]
+    assert (msg.content, msg.reasoning_content, r.usage.prompt_tokens, r.id) == ("đọc", "nghĩ", 100, "chatcmpl-1")
+    assert st["timeouts"] == st["too_long"] == 0 and st["latency_s"] > 1.5 and st["first_s"] <= 1.5, ("tổng lâu hơn SILENCE nhưng vẫn chảy đều thì không cắt", st)
+    for bad, want in ((Stream(two, pause=9), (0, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
+        r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
+    r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
+    # request bị giữ lâu rồi mới trả lời thì không bỏ; treo hẳn thì request dự phòng thay ngay; cả hai cùng treo mới tính là treo
+    old, new = reply("cũ", ("run_shell", {"command": "a"})), reply("mới", ("run_shell", {"command": "b"}))
+    for streams, want in (([Stream(old, first=0.2)], ("cũ", 0, 0)),                                  # nhanh: không gửi thêm
+                          ([Stream(old, first=1.5), Stream(new, first=9)], ("cũ", 1, 0)),            # chỉ chậm: vẫn dùng request cũ
+                          ([Stream(old, first=9), Stream(new, first=0.2)], ("mới", 1, 0)),           # treo: dùng request dự phòng
+                          ([Stream(old, first=9), err(openai.RateLimitError, 429), Stream(new)], ("mới", 1, 1)),     # dự phòng bị 429
+                          ([Stream(old, first=9), Stream(old, first=9), Stream(new)], ("mới", 1, 1))):
+        r, st = await ask(*streams, silence=1.0)
+        got = r.choices[0].message.content, st["backups"], st["timeouts"]
+        assert got == want, (got, want)
+    print("ok đọc theo stream")
+
+
+async def broken_gateway():
+    sleep = asyncio.sleep
+    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0.05)})
+    keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
+    try:
+        await play([err(openai.InternalServerError, 500)] * 2000)
+        raise SystemExit("phải ném lỗi gateway")
+    except openai.InternalServerError:
+        print("ok gateway hỏng: lỗi nổi lên để track2 chạy lại")
+        busy = lambda: llm.Pace(sleep=lambda s: sleep(min(s, 0.05)))
+        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.RateLimitError, 429)] * 2000, pace=busy())
+        assert ctx.metadata["steps"] == 1, "429 lúc cuối giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
+        try:
+            await play([err(openai.RateLimitError, 429)] * 2000, pace=busy())
+            raise SystemExit("429 ngay từ đầu tới hết giờ thì vẫn phải nổi lỗi")
+        except openai.RateLimitError:
+            print("ok 429 cuối giờ")
+        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.InternalServerError, 500)] * 2000)
+        assert ctx.metadata["steps"] == 1, "5xx tới hết giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
+        print("ok gateway hỏng giữa chừng: giữ phần đã làm")
+    finally:
+        agent.TIME_LIMIT = keep; llm.asyncio = asyncio
+
+
 async def main():
     # Hạn mức tụt trong 40 giây mỗi 4 phút (người khác dùng chung key, hoặc gateway bận) rồi trở lại 9.
     rate, bad = await busy_gateway(lambda t: 3 if t % 240 < 40 else 9, 120)
@@ -174,61 +236,7 @@ async def main():
     for s in seen: paired(s["messages"])
     print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
 
-    # đọc theo stream: chỉ cắt khi im lặng, câu trả lời dài vẫn đang chạy thì chờ tới giới hạn tổng
-    async def ask(*streams, silence=1.5, limits=(20, 20, 20), seconds=30):
-        todo, old = list(streams), (llm.SILENCE, llm.CALL_TIMEOUTS)
-        async def create(**kw):
-            assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
-            x = todo.pop(0)
-            if isinstance(x, Exception): raise x
-            return x
-        m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
-        llm.SILENCE, llm.CALL_TIMEOUTS = silence, limits
-        try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
-        finally: llm.SILENCE, llm.CALL_TIMEOUTS = old
-        assert all(s.closed for s in streams if isinstance(s, Stream)), "stream nào cũng phải được đóng"
-        return r, m.stats
-    two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
-    r, st = await ask(Stream(two, pause=0.3))
-    msg = r.choices[0].message
-    assert [(c.id, c.function.name, json.loads(c.function.arguments)["command"]) for c in msg.tool_calls] == [("c0", "run_shell", "ls -la"), ("c1", "run_shell", "pwd")]
-    assert (msg.content, msg.reasoning_content, r.usage.prompt_tokens, r.id) == ("đọc", "nghĩ", 100, "chatcmpl-1")
-    assert st["timeouts"] == st["too_long"] == 0 and st["latency_s"] > 1.5 and st["first_s"] <= 1.5, ("tổng lâu hơn SILENCE nhưng vẫn chảy đều thì không cắt", st)
-    for bad, want in ((Stream(two, pause=9), (0, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
-        r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
-    r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
-    # request bị giữ lâu rồi mới trả lời thì không bỏ; treo hẳn thì request dự phòng thay ngay; cả hai cùng treo mới tính là treo
-    old, new = reply("cũ", ("run_shell", {"command": "a"})), reply("mới", ("run_shell", {"command": "b"}))
-    for streams, want in (([Stream(old, first=0.2)], ("cũ", 0, 0)),                                  # nhanh: không gửi thêm
-                          ([Stream(old, first=1.5), Stream(new, first=9)], ("cũ", 1, 0)),            # chỉ chậm: vẫn dùng request cũ
-                          ([Stream(old, first=9), Stream(new, first=0.2)], ("mới", 1, 0)),           # treo: dùng request dự phòng
-                          ([Stream(old, first=9), err(openai.RateLimitError, 429), Stream(new)], ("mới", 1, 1)),     # dự phòng bị 429
-                          ([Stream(old, first=9), Stream(old, first=9), Stream(new)], ("mới", 1, 1))):
-        r, st = await ask(*streams, silence=1.0)
-        got = r.choices[0].message.content, st["backups"], st["timeouts"]
-        assert got == want, (got, want)
-    print("ok đọc theo stream")
-
-    llm.asyncio = NS(**{**vars(asyncio), "sleep": lambda s: sleep(0.05)})
-    keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
-    try:
-        await play([err(openai.InternalServerError, 500)] * 2000)
-        raise SystemExit("phải ném lỗi gateway")
-    except openai.InternalServerError:
-        print("ok gateway hỏng: lỗi nổi lên để track2 chạy lại")
-        busy = lambda: llm.Pace(sleep=lambda s: sleep(min(s, 0.05)))
-        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.RateLimitError, 429)] * 2000, pace=busy())
-        assert ctx.metadata["steps"] == 1, "429 lúc cuối giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
-        try:
-            await play([err(openai.RateLimitError, 429)] * 2000, pace=busy())
-            raise SystemExit("429 ngay từ đầu tới hết giờ thì vẫn phải nổi lỗi")
-        except openai.RateLimitError:
-            print("ok 429 cuối giờ")
-        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.InternalServerError, 500)] * 2000)
-        assert ctx.metadata["steps"] == 1, "5xx tới hết giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
-        print("ok gateway hỏng giữa chừng: giữ phần đã làm")
-    finally:
-        agent.TIME_LIMIT = keep; llm.asyncio = asyncio
+    llm.asyncio = asyncio
 
     # nửa giờ hoặc sắp hết giờ mà /app/output còn trống thì nhắc ghi; đã ghi, hoặc đề không cần file, thì không nhắc
     class Output(Env):
@@ -412,7 +420,48 @@ async def main():
     for cmd, out in ((post, "303"), (post, "tổng 14010 đ"), ("python3 -c 'requests.get(u)'", "401"), ("curl -X POST u", "HTTP/1.0 401"), ("ls", "401")):
         assert not agent.doubtful_write(cmd, out), (cmd, out)
     print("ok nhắc 401 sau khi ghi")
-    compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
-    print("TẤT CẢ ĐẠT")
 
-asyncio.run(main())
+    # finish: file kết quả sai so với đề thì bị trả lại, nhiều nhất hai lần; đúng rồi thì xong ngay
+    class Files(Env):
+        def __init__(self, *texts): super().__init__(); self.texts = list(texts)
+        async def exec(self, command, **kw):
+            self.cmds.append(command)
+            if "base64 -w0" not in command: return ExecResult(stdout="x", stderr="", return_code=0)
+            t = self.texts.pop(0) if len(self.texts) > 1 else self.texts[0]
+            return ExecResult(stdout="-\n" if t is None else base64.b64encode(t.encode()).decode() + "\n", stderr="", return_code=0)
+    de = 'Ghi /app/output/a.json\n```json\n{"tong": <số>, "ma": ["<mã>", ...]}\n```'
+    good, bad = '{"tong": 1, "ma": []}', '{"tong": "1"}'
+    for texts, turns, told in (((good,), 2, 0), ((bad, good), 2, 1), ((None, bad, good), 3, 2), ((bad,), 4, 3)):
+        _, _, seen, t = await play([reply(None, fin) for _ in range(4)], de, env=Files(*texts))
+        got = [o["content"] for s in t["steps"] for o in (s.get("observation") or {}).get("results", [])]
+        assert len(seen) == turns and sum("bằng code" in g for g in got) == told and got[-1] == "OK", (texts, len(seen), got)
+    assert "chưa có" in got[0] or "thiếu khóa ma" in got[0]
+    print("ok kiểm file kết quả trước khi kết thúc")
+
+    # lời nhắc của write_guard: tách khỏi output, không lặp lại ở lệnh sau, giữ nguyên mã thoát
+    led, agent.LEDGER = agent.LEDGER, str(Path(tempfile.mkdtemp()) / "sổ")
+    try:
+        r = sh(agent.watched(f"printf 'lap\\tPOST /new (kh=1) -> 303 /don/7\\nghi\\tPOST /b (x=2) -> 303 /b/1\\n' > '{agent.LEDGER}.tin'; echo ra; exit 3", str(app), str(snap)))
+        out, lines = agent.split_new(r.stdout, agent.GUARD)
+        assert r.returncode == 3 and lines == ["lap\tPOST /new (kh=1) -> 303 /don/7", "ghi\tPOST /b (x=2) -> 303 /b/1"], r
+        note = agent.guard_notes(lines); assert "KHÔNG gửi lại" in note and "/don/7" in note and "/b/1" in note and '{"X-Gui-Lai": "1"}' in note, note
+        assert agent.split_new(sh(agent.watched("echo ra", str(app), str(snap))).stdout, agent.GUARD)[1] == []
+    finally: agent.LEDGER = led
+    assert agent.guard_notes([]) == "" == agent.guard_notes(["ghi\tPOST /b"] * 5), "ghi hàng loạt thì không liệt kê"
+    print("ok lời nhắc khi ghi")
+    compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
+
+
+# Hai phần phải chờ thật và test_guard.py chạy ở tiến trình riêng, song song với phần còn lại. Chạy một phần: python tests/test_harness.py stream
+PARTS = {"stream": stream, "broken_gateway": broken_gateway, "main": main}
+if len(sys.argv) > 1:
+    asyncio.run(PARTS[sys.argv[1]]())
+else:
+    here = Path(__file__).resolve()
+    jobs = {n: subprocess.Popen([sys.executable, *a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for n, a in
+            {**{n: [str(here), n] for n in PARTS}, "guard": [str(here.with_name("test_guard.py"))]}.items()}
+    outs = {n: (j.communicate()[0].decode("utf-8", "replace"), j.returncode) for n, j in jobs.items()}
+    print(*(o for o, _ in outs.values()), sep="")
+    failed = [n for n, (_, rc) in outs.items() if rc]
+    if failed: raise SystemExit("HỎNG: " + ", ".join(failed))
+    print("TẤT CẢ ĐẠT")
