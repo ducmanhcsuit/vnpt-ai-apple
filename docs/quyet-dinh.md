@@ -46,3 +46,11 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Kiểm offline**: phát lại lệnh của `mcDXdUa` và `Tzf8MKr` trên web app thật: 5 đơn, trong đó một đơn trùng → 4 đơn đúng. Kiểm ngược 573 lượt cũ (không gồm holdout): không lượt nào đạt 1.0 bị báo sai file; 10 lượt bị báo đều thật sự thiếu file và đều dừng khi chưa gọi finish, nên phần kiểm file chỉ là bảo hiểm, chưa có lượt cũ nào chứng tỏ nó cứu được điểm
 - **Đo 28/12 trên bien-the, A/B xen kẽ**: 0.3.9 11/12, 0.3.2 7/12, chờ nhịp ngang nhau (345 và 348 giây). Chặn thư không dấu kích hoạt 1 lượt và lượt đó đúng; chặn ghi trùng và kiểm file chưa kích hoạt. 5 lượt sai của 0.3.2 là E7 ×2, E10 ×2, E1 ×1, không lượt nào thuộc loại lỗi bản này chặn. Kết luận: không thấy gây hại, chưa chứng tỏ được tăng điểm nhiều
 - **Giới hạn**: chỉ thấy lần ghi qua thư viện `requests`; không thấy `curl`, `urllib` và thao tác trên màn hình. Đổi trạng thái A → B → A bằng cùng một nội dung thì lần thứ ba bị coi là trùng, model phải kèm `X-Gui-Lai`
+
+### QD-016 · 28/12 · Bản 0.3.10: địa chỉ lạ chỉ bị chặn khi lệnh có thể kết nối mạng
+- **Trạng thái**: đã sửa trên 0.3.9, test offline đạt, đã chạy thử hai bài với model thật, chưa đo trên cả tập
+- **Bối cảnh**: Harness từ chối mọi lệnh chứa địa chỉ nội bộ mà đề không nêu, kể cả lệnh chỉ sửa file cấu hình có sẵn địa chỉ đó. Model phải ghép chuỗi `"127" + "." + ...` để lách, tốn bước. Có ở mọi batch từ `b0002` tới `b0005`
+- **Quyết định / Kết quả**: Khi lệnh nhắc tới địa chỉ ngoài đề, harness chỉ từ chối nếu trong lệnh có công cụ hoặc thư viện kết nối mạng (`CLIENT` trong `agent.py`)
+- **Kiểm offline**: 51 lần từ chối vì địa chỉ trong 666 lượt cũ (không gồm holdout): 41 lần gọi `curl` tới địa chỉ lạ vẫn bị chặn, 10 lần chỉ sửa file cấu hình nay được chạy
+- **Chạy thử 28/12**: d3.sua-cau-hinh.s0100 và s0102, mỗi bài một lượt: không còn lần từ chối nào, cả hai gọi finish, file kết quả giống `b0004` và `b0005`
+- **Giới hạn**: lệnh vừa sửa file có địa chỉ lạ vừa gọi mạng tới địa chỉ hợp lệ vẫn bị từ chối. Chạy một script có sẵn với địa chỉ lạ làm tham số (`python3 a.py http://...`) thì không còn bị chặn; chưa thấy lượt cũ nào làm vậy

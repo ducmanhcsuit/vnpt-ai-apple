@@ -349,6 +349,16 @@ async def main():
     for cmd in ("find /app -type f", "find . -name x", "curl -s http://shop.local:8080/admin/orders", "curl http://gui.local:8000/v1/screenshot",
                 "python3 -c 'steps = 1'", "find /tmp -name a", "pip install lxml", "echo 'chạy trong /srv/app' > /app/output/a"):
         assert not agent.out_of_scope(cmd, de), cmd
+    # địa chỉ lạ chỉ là chữ trong nội dung file thì cho chạy; lệnh có công cụ hay thư viện kết nối mạng thì mới từ chối
+    for cmd in ("sed -i 's#http://127.0.0.1:8090;#http://127.0.0.1:8100;#' portal.conf", "grep -rn 127.0.0.1 /app/config",
+                "cat > /app/output/a.conf <<'EOF'\nlisten 127.0.0.1:8443;\nserver_name kho.noi-bo.local;\n# limit requests per minute, websocket, redis\nEOF",
+                "python3 - <<'EOF'\nimport os, json, shutil\nt = open('a.json').read().replace('\"listen\": \"127.0.0.1:8090\"', '\"listen\": \"127.0.0.1:8100\"')\nEOF"):
+        assert not agent.out_of_scope(cmd, de), cmd
+    for cmd in ("cd /tmp && wget -q http://erp.local:8000/a.pdf", "python3 -c 'import json, requests; requests.get(\"http://erp.local:8080/a\")'",
+                "python3 - <<'EOF'\nfrom urllib.request import urlopen\nurlopen('http://localhost:8080')\nEOF", "timeout 3 nc -z 127.0.0.1 22",
+                "python3 -c 'import socket; socket.create_connection((\"127.0.0.1\", 80))'", "exec 3<>/dev/tcp/127.0.0.1/80", "psql -h db.local -c 'select 1'",
+                "cat > /tmp/x.py <<'EOF'\nimport httpx\nhttpx.get('http://erp.local')\nEOF", "node -e 'fetch(\"http://erp.local/a\")'"):
+        assert agent.out_of_scope(cmd, de), cmd
     xa = {"url": "http://gui.local:8000", "token_file": "/app/.gui_token"}
     for cmd in ("curl -s http://gui.local:8000/api/thu", "T=$(cat /app/.gui_token); echo $T", "python3 -c 'urlopen(\"http://gui.local:8000/v1/screenshot\")'"):
         assert "gui" in agent.out_of_scope(cmd, de, xa), cmd

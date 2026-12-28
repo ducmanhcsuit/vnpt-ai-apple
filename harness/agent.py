@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, output_check, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.9"
+VERSION = "0.3.10"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -84,6 +84,12 @@ def detect_gui(instruction):
 # Lục hệ thống thay vì làm theo đường mà đề nêu. Chặn ở đây vì nhắc trong prompt không đủ: model vẫn thử.
 PROBE = re.compile(r"\bfind\s+(?:-\w+\s+)*/(?!app\b|tmp\b)|\bps\s+(?:aux|-e|-A)|\b(?:netstat|nmap|lsof)\b|\bss\s+-|" + re.escape(HELPER))
 HOST = re.compile(r"\b((?:[\w\-]+\.)+local|localhost|127\.0\.0\.1)\b")
+# Công cụ hoặc thư viện có thể kết nối mạng. Lệnh không có thứ nào ở đây thì địa chỉ lạ chỉ là chữ trong file, ví dụ khi sửa cấu hình.
+CLIENT = re.compile(
+    r"\b(?:curl|wget|getent|nslookup|telnet|openssl|psql|mysql|redis-cli|mongosh?|lynx|w3m|chromium|chrome|firefox|playwright|selenium|urlopen|open_connection|create_connection)\b"
+    r"|/dev/(?:tcp|udp)/|\bfetch\(|\bsocket\.\w|\brequests\.\w|\burllib\d?\b|\bhttp\.client\b"
+    r"|(?:^|[\s;|&(`])(?:nc|ncat|socat|ssh|scp|sftp|rsync|ftp|dig|ping)\s"
+    r"|\b(?:import|from)\b[^\n]*\b(?:requests|socket|httpx|aiohttp|websockets?|smtplib|imaplib|poplib|ftplib|telnetlib|paramiko|psycopg2?|pymysql|redis|pymongo|sqlalchemy|xmlrpc)\b", re.M)
 
 
 def out_of_scope(command, instruction, gui=None):
@@ -93,7 +99,7 @@ def out_of_scope(command, instruction, gui=None):
     if PROBE.search(command):
         return "lệnh này lục hệ thống ngoài phạm vi đề. Chỉ dùng file trong /app và những đường mà đề nêu."
     extra = set(HOST.findall(command)) - set(HOST.findall(instruction))
-    if extra:
+    if extra and CLIENT.search(command):
         return f"đề không cho truy cập {', '.join(sorted(extra))}. Chỉ làm qua những địa chỉ hoặc phần mềm mà đề nêu."
     return None
 
