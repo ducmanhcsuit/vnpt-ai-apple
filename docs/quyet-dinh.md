@@ -45,7 +45,7 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: Khi nhận câu trả lời, harness đọc theo stream và chỉ cắt khi im lặng 12 giây hoặc quá 45 giây. Khi chuẩn bị môi trường, harness cài thư viện từ gói mang theo. Khi gateway hỏng sau khi đã làm được một phần, harness giữ phần đó và kết thúc êm. Chưa đưa vào: phần 0.2.9, nhắc giờ (E7), chống gửi trùng khi script hỏng
 - **Lý do**: A/B xen kẽ trên dev, stream 14/20 và 0.2.8 8/20 (p = 0,11). `bien-the` 9/12 và 10/12. Thêm 0.2.9 thì gộp hai tập 15/24, thấp hơn 18/24 của stream. Cái giá: token tăng 16 đến 24% trên dev
 
-### QD-006 · 25/12 · Gateway lặng thì gửi request dự phòng, chưa bỏ request cũ (0.3.1)
+### QD-010 · 25/12 · Gateway lặng thì gửi request dự phòng, chưa bỏ request cũ (0.3.1)
 - **Trạng thái**: tạm chọn, chờ batch 100 task
 - **Bối cảnh**: E7, `20261225-2257-gui-vong2-h030`: 11 lần cắt ở giây 12, hết giờ khi còn một đơn. Đo 26 request không cắt lúc 23:15: 14 cái bị gateway giữ 10-12 giây rồi vẫn trả lời, 9 cái trả lời sau 1-3 giây, 3 cái 429, không cái nào treo
 - **Quyết định / Kết quả**: Khi gateway im lặng quá 12 giây, harness gửi thêm một request dự phòng, giữ request cũ và dùng cái có mẩu đầu trước; cả hai lặng thêm 12 giây nữa mới coi là treo và đổi model. Điều kiện Vòng 2: 1/2 (0.3.0) → 5/5 (0.3.1)
@@ -62,3 +62,16 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: 8 bài dev không có GUI, dưới 300 giây và cho kết quả giống nhau ở cả ba batch, chạy lại 2 lượt chỉ bằng V Swift. Ngưỡng đặt trước: ít nhất 15/16 lượt giống
 - **Quyết định / Kết quả**: 14/16. Một bài sai cả hai lượt: V Swift bỏ qua phiếu ghi "Đề nghị hủy bị bác, chấp thuận sửa điểm" (E1). Giữ V Pro làm model chính cho mọi bài
 - **Lý do**: Token không giảm (130k và 218k mỗi lượt, V Pro 114k ở `b0004`). Có vẻ nhanh hơn `b0004` nhưng khác giờ đo nên không so được. Bài ngắn vốn không hết giờ, nên đổi model chỉ thêm rủi ro sai
+
+### QD-006 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
+- **Trạng thái**: chốt
+- **Bối cảnh**: E1, run `20261226-vi-du-h025`: quy ước có phiếu hoàn lập sau khóa sổ thì không trừ vào kỳ của đơn mà trừ vào tháng lập phiếu; agent làm chiều "bỏ khỏi kỳ cũ" nhưng chỉ lọc phiếu hoàn của các đơn thuộc kỳ đang hỏi, nên sót khoản từ kỳ trước chuyển vào
+- **Quyết định / Kết quả**: Khi quy tắc chuyển một khoản sang kỳ hoặc nhóm khác, harness nhắc bỏ khoản đó khỏi nơi cũ VÀ tính vào nơi mới, lọc trên toàn bộ dữ liệu. d1 0/1 → 2/3 (`20261226-d1-h031`); 5 task ví dụ còn lại 5/5 (`20261226-vi-du-h031`)
+- **Lý do**: cả 3 lượt đều nhận ra khoản chuyển kỳ; lượt sai còn lại do phát hiện khi chỉ còn khoảng 100 giây (E7). Mẫu nhỏ, chưa đo `bien-the`
+
+### QD-007 · 26/12 · Chờ mẩu trả lời đầu tiên tới 20 giây, tách khỏi ngưỡng im lặng 12 giây
+- **Trạng thái**: chốt
+- **Bối cảnh**: E7, batch `b0003` chạy trên máy đội (0.3.1): 25/100 bài không gọi finish. Thời gian tới mẩu đầu của 1.547 lần gọi thành công có hai cụm, 1–5 s và 10–12 s (trống 6–9 s); 823 lần gọi bị cắt ở 12 s rồi gửi lại từ đầu
+- **Quyết định / Kết quả**: trước mẩu đầu chờ `FIRST` = 20 s; sau mẩu đầu vẫn cắt khi lặng quá `SILENCE` = 12 s. 6 bài dev hết giờ: request bị cắt 74 → 17, gọi finish 1/6 → 4/6, có file kết quả 4/6 → 6/6 (`20261226-do-h032`)
+- **Lý do**: cắt sớm chỉ có lợi khi request treo hẳn; ở đây đa số lần cắt là oan. Lưu ý: lúc đo lại, gateway không còn cụm 10 s (mẩu đầu chậm nhất 6,4 s), nên một phần cải thiện có thể do gateway, không hẳn do bản sửa
+- **Còn lại**: key chỉ nhận 3–5 request/phút khi bão hòa (theo số request, không theo token); với `-n 2` mỗi bài chỉ được khoảng 2 request/phút

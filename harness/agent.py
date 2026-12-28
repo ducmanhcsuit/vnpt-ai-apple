@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.2.9"
+VERSION = "0.3.2"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
@@ -29,6 +29,8 @@ MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
 PUT_HELPER = f"echo {base64.b64encode(gui_helper.CODE.encode()).decode()} | base64 -d > {HELPER}"
 PACKAGES = "openpyxl pillow requests beautifulsoup4"      # ít gói, không biên dịch .pyc: đỡ ghi đĩa khi chạy song song
+WHEELS = Path(__file__).with_name("wheels")     # mang theo vì môi trường task của vòng 2 không có mạng (mục 6.2 tài liệu nộp bài)
+WHEELS_IN = "/tmp/.harness_wheels"
 
 NUM = {"type": "number"}
 
@@ -192,14 +194,21 @@ class VnptAgent(BaseAgent):
 
     async def setup(self, environment):
         """Cài thư viện Python và file trợ giúp. Lỗi ở đây không làm hỏng lượt: model vẫn tự xoay xở được."""
-        pip = (f"python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null || "
-               f"timeout 100 python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore {PACKAGES}")
-        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (pip, 120), (pip, 120)):
+        have = "python3 -c 'import openpyxl,PIL,requests,bs4' 2>/dev/null"
+        pip = "python3 -m pip install -q --no-compile --no-cache-dir --disable-pip-version-check --root-user-action=ignore"
+        try:
+            await environment.upload_dir(WHEELS, WHEELS_IN)
+        except Exception as e:
+            self.logger.warning("setup: không đưa được gói cài sẵn vào: %s", e)
+        local = f"{have} || timeout 60 {pip} --no-index --find-links {WHEELS_IN} {PACKAGES}; rc=$?; rm -rf {WHEELS_IN}; exit $rc"
+        # dự phòng khi gói mang theo không hợp với image: tải từ mạng, không có mạng thì bỏ cuộc nhanh
+        net = f"{have} || timeout 60 {pip} --retries 1 --timeout 8 {PACKAGES}"
+        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (local, 75), (net, 75)):
             try:
                 r = await environment.exec(cmd, timeout_sec=limit)
                 if r.return_code:
                     self.logger.warning("setup: %s", ((r.stdout or "") + (r.stderr or ""))[-300:])
-                elif cmd == pip:
+                elif cmd == local:
                     break
             except Exception as e:
                 self.logger.warning("setup: %s", e)
@@ -321,7 +330,7 @@ class VnptAgent(BaseAgent):
                     messages.append({"role": "user", "content": remind.format(left=int(left))})
             history.compact(messages, used, BUDGET)
             try:
-                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice, quick=bool(self.gui))
+                short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice)
             except ContextTooLong as e:
                 self.logger.warning("ngữ cảnh quá dài: %s", e)
                 if len(messages) <= 3:
@@ -332,9 +341,9 @@ class VnptAgent(BaseAgent):
             except asyncio.TimeoutError:
                 break
             except Exception as e:
-                # Gateway hỏng khi bài chưa xong: để lỗi nổi lên, track2 chạy lại lượt trong môi trường mới.
-                # Các lỗi khác không được chạy lại, nên giữ phần đã làm.
-                if type(e) in INFRA and not verified:
+                # Gateway hỏng ngay từ đầu, chưa làm được gì: để lỗi nổi lên, vòng 1 track2 sẽ chạy lại lượt.
+                # Đã làm được một phần thì giữ lại và kết thúc êm: vòng 2 BTC không chạy lại (mục 6.3 tài liệu nộp bài).
+                if type(e) in INFRA and not self.llm.answered:
                     raise
                 self.logger.error("dừng sớm: %s: %s", type(e).__name__, str(e)[:300])
                 break

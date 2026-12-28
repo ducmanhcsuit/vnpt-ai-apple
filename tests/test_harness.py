@@ -24,6 +24,29 @@ def reply(content=None, *calls, p=100, think=None):
               choices=[NS(finish_reason="stop", message=NS(content=content, tool_calls=tc or None, reasoning_content=think))])
 
 
+class Stream:
+    """Câu trả lời gửi dần như gateway thật: tham số công cụ bị cắt đôi, usage nằm ở mẩu cuối không có choices.
+    pause: giây nghỉ trước mỗi mẩu. first: giây nghỉ thêm trước mẩu đầu. cut: lỗi ném ra, hoặc "hết" để ngừng êm, trước mẩu có finish_reason."""
+    def __init__(self, r, pause=0, cut=None, first=0):
+        self.closed, m = False, r.choices[0].message
+        part = lambda content=None, think=None, calls=None, end=None: NS(id=r.id, usage=None, choices=[NS(finish_reason=end, delta=NS(content=content, reasoning_content=think, tool_calls=calls))])
+        out = [part("", m.reasoning_content), part(m.content)]
+        for i, c in enumerate(m.tool_calls or []):
+            a = c.function.arguments; k = len(a) // 2
+            out += [part(calls=[NS(index=i, id=c.id, function=NS(name=c.function.name, arguments=a[:k]))]), part(calls=[NS(index=i, id=None, function=NS(name=None, arguments=a[k:]))])]
+        out += [cut] if cut else [part(end=r.choices[0].finish_reason), NS(id=r.id, usage=r.usage, choices=[])]
+        async def gen():
+            await SLEEP(first)
+            for x in out:
+                await SLEEP(pause)
+                if isinstance(x, Exception): raise x
+                if x == "hết": return
+                yield x
+        self.gen = gen()
+    def __aiter__(self): return self.gen
+    async def close(self): self.closed = True
+
+
 class Env:
     def __init__(self): self.cmds = []
     async def exec(self, command, **kw):
@@ -38,7 +61,7 @@ async def play(script, instruction="làm đi", pace=None, env=None):
         seen.append(json.loads(json.dumps(kw["messages"])) and dict(kw, messages=json.loads(json.dumps(kw["messages"]))))
         x = script.pop(0)
         if isinstance(x, Exception): raise x
-        return x
+        return Stream(x)
     a = agent.VnptAgent(logs_dir=d, model_name="openai/x")
     orig, conn = llm.LLM.__init__, agent.VnptAgent.model_connection
     agent.LLM = lambda b, k, m, log: llm.LLM(b, k, m, log, client=NS(chat=NS(completions=NS(create=create))), pace=pace or llm.Pace(sleep=lambda s: SLEEP(0)))
@@ -140,7 +163,7 @@ async def main():
     print("ok tham số hỏng, công cụ lỗi, không gọi công cụ")
 
     sleep = asyncio.sleep
-    llm.asyncio = NS(sleep=lambda s: sleep(0), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock)
+    llm.asyncio = NS(sleep=lambda s: sleep(0), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
     e = err(openai.InternalServerError, 500)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)])
     assert [s["model"] for s in seen] == ["x/v-pro", "x/v-pro", "x/v-swift", "x/v-pro"], ("5xx hai lần thì đổi model", [s["model"] for s in seen])
@@ -152,17 +175,38 @@ async def main():
     for s in seen: paired(s["messages"])
     print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
 
-    llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock)
+    # đọc theo stream: chỉ cắt khi im lặng, câu trả lời dài vẫn đang chạy thì chờ tới giới hạn tổng
+    async def ask(*streams, silence=1.5, first=1.5, limits=(20, 20, 20), seconds=30):
+        todo, old = list(streams), (llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS)
+        async def create(**kw):
+            assert kw["stream"] and kw["stream_options"] == {"include_usage": True}
+            return todo.pop(0)
+        m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, lambda s: None, client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace())
+        llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = silence, first, limits
+        try: _, r = await m.call(["v-pro"], [], [], time.monotonic() + seconds)
+        finally: llm.SILENCE, llm.FIRST, llm.CALL_TIMEOUTS = old
+        assert all(s.closed for s in streams), "stream nào cũng phải được đóng"
+        return r, m.stats
+    two = reply("đọc", ("run_shell", {"command": "ls -la"}), ("run_shell", {"command": "pwd"}), think="nghĩ")
+    r, st = await ask(Stream(two, pause=0.3))
+    msg = r.choices[0].message
+    assert [(c.id, c.function.name, json.loads(c.function.arguments)["command"]) for c in msg.tool_calls] == [("c0", "run_shell", "ls -la"), ("c1", "run_shell", "pwd")]
+    assert (msg.content, msg.reasoning_content, r.usage.prompt_tokens, r.id) == ("đọc", "nghĩ", 100, "chatcmpl-1")
+    assert st["timeouts"] == st["too_long"] == 0 and st["latency_s"] > 1.5 and st["first_s"] <= 1.5, ("tổng lâu hơn SILENCE nhưng vẫn chảy đều thì không cắt", st)
+    for bad, want in ((Stream(two, pause=4), (1, 0)), (Stream(two, cut=httpx.ReadError("đứt")), (0, 0)), (Stream(two, cut="hết"), (0, 0))):
+        r, st = await ask(bad, Stream(two)); assert (st["timeouts"], st["too_long"]) == want and r.choices[0].message.content == "đọc", st
+    r, st = await ask(Stream(two, pause=0.2), Stream(two), limits=(0.7, 20, 20)); assert (st["timeouts"], st["too_long"]) == (0, 1), st
+    r, st = await ask(Stream(two, first=2.5), first=4); assert st["timeouts"] == 0 and st["first_s"] >= 2.5, ("mẩu đầu chậm hơn SILENCE nhưng dưới FIRST thì không cắt", st)
+    r, st = await ask(Stream(two, first=5), Stream(two), first=4); assert st["timeouts"] == 1, ("quá FIRST mà chưa có mẩu nào thì cắt", st)
+    r, st = await ask(Stream(two, pause=2.5), Stream(two), first=4); assert st["timeouts"] == 1, ("sau mẩu đầu vẫn cắt khi lặng quá SILENCE", st)
+    print("ok đọc theo stream")
+
+    llm.asyncio = NS(sleep=lambda s: sleep(0.05), TimeoutError=asyncio.TimeoutError, Lock=asyncio.Lock, wait_for=asyncio.wait_for)
     keep, agent.TIME_LIMIT = agent.TIME_LIMIT, 13.0
     try:
         await play([err(openai.InternalServerError, 500)] * 2000)
         raise SystemExit("phải ném lỗi gateway")
     except openai.InternalServerError:
-        m = llm.LLM("http://x", "k", {"v-pro": "x/v-pro"}, print)
-        assert m.patience(0, True) == m.patience(0, False) == 25 and m.patience(1, True) == 45
-        m.recent.extend([6] * 5); assert m.patience(0, True) == 15 and m.patience(0, False) == 20 and m.patience(1, True) == 45
-        m.recent.extend([3] * 12); assert m.patience(0, True) == 14
-        m.recent.extend([30] * 12); assert m.patience(0, True) == m.patience(0, False) == 25
         print("ok gateway hỏng: lỗi nổi lên để track2 chạy lại")
         busy = lambda: llm.Pace(sleep=lambda s: sleep(min(s, 0.05)))
         _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.RateLimitError, 429)] * 2000, pace=busy())
@@ -172,6 +216,9 @@ async def main():
             raise SystemExit("429 ngay từ đầu tới hết giờ thì vẫn phải nổi lỗi")
         except openai.RateLimitError:
             print("ok 429 cuối giờ")
+        _, ctx, _, _ = await play([reply(None, ("run_shell", {"command": "ls"}))] + [err(openai.InternalServerError, 500)] * 2000)
+        assert ctx.metadata["steps"] == 1, "5xx tới hết giờ sau khi đã làm việc: dừng êm, giữ phần đã làm"
+        print("ok gateway hỏng giữa chừng: giữ phần đã làm")
     finally:
         agent.TIME_LIMIT = keep; llm.asyncio = asyncio
 
@@ -332,6 +379,23 @@ async def main():
     assert await blanks("Ghi /app/output/a.json") == [True, False, True]
     assert await blanks("Không có thì ghi null") == await blanks("Không rõ thì để trống") == [False] * 3
     print("ok báo giá trị rỗng")
+
+    # cài gói từ bản mang theo; chỉ thử mạng khi cách đó hỏng; không đưa gói vào được cũng không làm hỏng lượt
+    assert {n.name.split("-")[0] for n in agent.WHEELS.glob("*.whl")} >= {"openpyxl", "et_xmlfile", "pillow", "requests", "beautifulsoup4", "soupsieve"}
+    class Box(Env):
+        def __init__(self, rc=0, broken=False): super().__init__(); self.rc, self.broken, self.up = rc, broken, []
+        async def upload_dir(self, src, dst):
+            if self.broken: raise RuntimeError("hỏng")
+            self.up.append((src, dst))
+        async def exec(self, command, **kw):
+            self.cmds.append(command); return ExecResult(stdout="", stderr="", return_code=self.rc if "pip install" in command else 0)
+    a = agent.VnptAgent(logs_dir=Path(tempfile.mkdtemp()), model_name="openai/x")
+    for box, installs in ((Box(), 1), (Box(rc=1), 2), (Box(rc=1, broken=True), 2)):
+        await a.setup(box)
+        got = [c for c in box.cmds if "pip install" in c]
+        assert len(got) == installs and "--no-index" in got[0] and "--no-index" not in "".join(got[1:]), got
+        assert box.broken or box.up == [(agent.WHEELS, agent.WHEELS_IN)]
+    print("ok cài gói không cần mạng")
 
     # requests làm rơi cookie đặt trong header khi chuyển trang: 401 in ra không có nghĩa là chưa ghi
     post = "python3 -c \"import requests; r=requests.post(u, headers={'Cookie': c}, data=d); print(r.status_code)\""
