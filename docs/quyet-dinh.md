@@ -44,6 +44,25 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: vòng 2 chạy task không có mạng và không chạy lại khi gateway lỗi ([luật chơi](luat-choi-ky-thuat.md))
 - **Quyết định / Kết quả**: Khi nhận câu trả lời, harness đọc theo stream và chỉ cắt khi im lặng 12 giây hoặc quá 45 giây. Khi chuẩn bị môi trường, harness cài thư viện từ gói mang theo. Khi gateway hỏng sau khi đã làm được một phần, harness giữ phần đó và kết thúc êm. Chưa đưa vào: phần 0.2.9, nhắc giờ (E7), chống gửi trùng khi script hỏng
 - **Lý do**: A/B xen kẽ trên dev, stream 14/20 và 0.2.8 8/20 (p = 0,11). `bien-the` 9/12 và 10/12. Thêm 0.2.9 thì gộp hai tập 15/24, thấp hơn 18/24 của stream. Cái giá: token tăng 16 đến 24% trên dev
+
+### QD-010 · 25/12 · Gateway lặng thì gửi request dự phòng, chưa bỏ request cũ (0.3.1)
+- **Trạng thái**: tạm chọn, chờ batch 100 task
+- **Bối cảnh**: E7, `20261225-2257-gui-vong2-h030`: 11 lần cắt ở giây 12, hết giờ khi còn một đơn. Đo 26 request không cắt lúc 23:15: 14 cái bị gateway giữ 10-12 giây rồi vẫn trả lời, 9 cái trả lời sau 1-3 giây, 3 cái 429, không cái nào treo
+- **Quyết định / Kết quả**: Khi gateway im lặng quá 12 giây, harness gửi thêm một request dự phòng, giữ request cũ và dùng cái có mẩu đầu trước; cả hai lặng thêm 12 giây nữa mới coi là treo và đổi model. Điều kiện Vòng 2: 1/2 (0.3.0) → 5/5 (0.3.1)
+- **Lý do**: cắt ở giây 12 bỏ đúng những câu trả lời sắp về. Request treo hẳn vẫn được thay ở giây 12 như trước. Cái giá: token của request bị bỏ không nằm trong số harness báo. Mẫu nhỏ, chưa A/B cùng giờ, nên chưa tách được phần do gateway đỡ chậm
+
+### QD-008 · 26/12 · Bản 0.3.3 (chụp sẵn màn hình đầu, điền form trong một lần gọi, gửi hai request cùng lúc): chưa giữ
+- **Trạng thái**: chưa kết luận, cần đo lại lúc gateway chậm
+- **Bối cảnh**: E7 ở các bài GUI. A/B xen kẽ 0.3.3 và 0.3.1 trên 6 bài GUI của dev, 13:11-14:14 ngày 26/12
+- **Quyết định / Kết quả**: Hai bản cùng đúng 6/6, không lượt nào hết giờ; 0.3.3 mất 435 giây và 31,5 bước, 0.3.1 mất 427 giây và 31,7 bước. Không đạt tiêu chí đặt trước (ít hết giờ hơn hoặc nhanh hơn rõ), nên bản nộp vẫn là 0.3.1
+- **Lý do**: Hai thay đổi về bước không làm giảm số bước. Phần gửi hai request chỉ bật khi gateway hay giữ request, mà lúc đo mẩu đầu tới sau 2-3 giây (`b0004`: khoảng 10 giây), nên chưa được thử. Bản vá nằm ở nhánh `harness-0.3.3`, chưa commit
+
+### QD-009 · 26/12 · Không chuyển bài dễ sang V Swift
+- **Trạng thái**: chốt cho vòng này
+- **Bối cảnh**: 8 bài dev không có GUI, dưới 300 giây và cho kết quả giống nhau ở cả ba batch, chạy lại 2 lượt chỉ bằng V Swift. Ngưỡng đặt trước: ít nhất 15/16 lượt giống
+- **Quyết định / Kết quả**: 14/16. Một bài sai cả hai lượt: V Swift bỏ qua phiếu ghi "Đề nghị hủy bị bác, chấp thuận sửa điểm" (E1). Giữ V Pro làm model chính cho mọi bài
+- **Lý do**: Token không giảm (130k và 218k mỗi lượt, V Pro 114k ở `b0004`). Có vẻ nhanh hơn `b0004` nhưng khác giờ đo nên không so được. Bài ngắn vốn không hết giờ, nên đổi model chỉ thêm rủi ro sai
+
 ### QD-006 · 26/12 · Quy tắc chuyển khoản sang kỳ khác phải áp dụng cả hai chiều
 - **Trạng thái**: chốt
 - **Bối cảnh**: E1, run `20261226-vi-du-h025`: quy ước có phiếu hoàn lập sau khóa sổ thì không trừ vào kỳ của đơn mà trừ vào tháng lập phiếu; agent làm chiều "bỏ khỏi kỳ cũ" nhưng chỉ lọc phiếu hoàn của các đơn thuộc kỳ đang hỏi, nên sót khoản từ kỳ trước chuyển vào
