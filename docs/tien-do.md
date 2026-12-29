@@ -1,5 +1,11 @@
 # Tiến độ (cập nhật 29/12/2026)
 
+## Harness 0.3.15: đổi model khi 429 kéo dài, sửa tọa độ của model dự phòng, CHƯA commit (29/12/2026)
+
+Xem QD-020, QD-021, QD-022 trong [quyet-dinh.md](quyet-dinh.md). V Pro bị 429 từ khoảng 14:55 ngày 29/12. Việc tiếp theo khi V Pro chạy lại: ba bài GUI dev bằng 0.3.15, rồi batch `b0007` đủ 100 bài với `-n 1`.
+
+`nop-bai/dong-goi.sh` đã chạy hết trên Linux (trước đó báo hỏng oan do thứ tự `sort`), gói thử dựng từ 0.3.13. Còn thiếu cho 31/12: `bao_cao_ky_thuat.pdf` với thông tin đội, đóng gói lại từ bản chốt.
+
 ## Harness 0.3.13: soát chữ không dấu trong cả script trước lần ghi đầu, test offline đạt, CHƯA đo trên gateway (29/12/2026)
 
 Xem QD-019 trong [quyet-dinh.md](quyet-dinh.md). Các việc đo còn nợ của 0.3.12 dưới đây nay làm trên bản này.

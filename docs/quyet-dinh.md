@@ -143,3 +143,21 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: (1) Khi sắp hết giờ mà đề yêu cầu thao tác, harness nhắc thao tác trước, rồi ghi file, rồi finish (`prompts.py`). (2) Khi bài làm qua màn hình, harness gọi lại V Pro và chỉ đổi model sau 4 lần lỗi liên tiếp, trước là 2 (`GUI_STICK`). Phải đo riêng từng thay đổi
 - **Lý do**: không gán model theo tên bài vì Private Test có bài mới, và trái luật cứng 1. Không bỏ hẳn dự phòng vì vòng 2 BTC không chạy lại lượt hỏng do gateway. Đổi model không phải nguyên nhân chính của hết giờ: trên `dev`, `b0005` không đổi lần nào mà 15 bài không gọi finish, `b0004` có 51 bước đổi và 9 bài
 - **Giới hạn**: nếu V Pro treo thật thì bài GUI mất thêm khoảng 25 giây trước khi có model dự phòng
+
+### QD-020 · 29/12 · Chưa áp dụng `docs/VNPT_HITL/B-gui.patch`
+- **Trạng thái**: chưa áp dụng, chỉ xem lại nếu lỗi còn tái hiện trên bản dự định nộp
+- **Bối cảnh**: patch nhắm lỗi "form đã đúng mà chỉ xem lại tới hết giờ". Soát 12 lượt của ba bài GUI dev (`b0002` đến `b0005`): 4 đúng, 8 sai, không lượt nào ghi trùng; chỉ 1/8 lượt sai khớp rõ lỗi này (`eval/runs/hitl/review-b0002-b0005.md`, nhãn do Claude đề xuất, chờ người xác nhận)
+- **Lý do**: 0.3.11 đã có lời nhắc "form đã điền đúng thì bấm gửi luôn" mà chưa được đo; thêm một câu cùng ý sẽ không tách được tác dụng
+- **Sửa kèm**: `review_dev.py` báo "CHƯA RÕ" với mọi log thật vì không hiểu dòng kết thúc `_end` của `db_diff.jsonl`
+
+### QD-021 · 29/12 · Bản 0.3.14: một model bị 429 kéo dài thì tạm chuyển sang model khác
+- **Trạng thái**: test offline đạt, cơ chế đổi model đã chạy trên gateway thật, CHƯA đo khi V Pro hoạt động
+- **Bối cảnh**: E7. Ngày 29/12 V Pro trả 429 liên tục cả với một câu "hi", V Swift và V Flash vẫn trả lời; 0.3.13 chờ V Pro mãi, 7 phút không có bước nào (`hitl-a1`, đã dừng). Tài liệu API mục 3.8 chia hạn mức theo từng model
+- **Quyết định / Kết quả**: Khi một model bị 429 từ 3 lần liên tiếp trong ít nhất 40 giây, harness cho model đó nghỉ 120 giây và dùng model kế tiếp, hết hạn thì thử lại. `hitl-a2-h0314`: 37 đến 39 bước mỗi bài thay vì 0, nhưng 0/3 bài GUI đúng (xem QD-022)
+- **Giới hạn**: nếu cả ba model chung một hạn mức thì đổi model không giúp gì, chỉ tốn vài request
+
+### QD-022 · 29/12 · Bản 0.3.15: V Swift và V Flash dùng tọa độ thang 0 đến 1000
+- **Trạng thái**: test offline đạt, đã thử trên ảnh tự tạo, CHƯA đo trên task
+- **Bối cảnh**: hai model dự phòng luôn bấm trượt ở bài GUI. Thử trên ảnh có nút ở vị trí biết trước: hiểu là pixel trúng 0/11, hiểu là thang 0 đến 1000 trúng 11/11. Nếu hội thoại có sẵn tọa độ pixel thì hai model lẫn hai thang
+- **Quyết định / Kết quả**: Khi gửi cho model dùng thang 0 đến 1000, harness đổi tọa độ trong hội thoại và mô tả công cụ sang thang đó, rồi đổi câu trả lời về pixel (`harness/coords.py`). Trúng 11/12 khi hội thoại có sẵn tọa độ. V Pro không bị ảnh hưởng
+- **Giới hạn**: ảnh nhỏ trong `view_image` chưa từng xem toàn cảnh thì không đổi được vì chưa biết cỡ ảnh
