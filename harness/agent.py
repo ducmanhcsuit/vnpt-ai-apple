@@ -19,14 +19,15 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.17"
+VERSION = "0.3.18"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 ACT_AT = 35               # còn hơn chừng này giây thì vẫn kịp một lượt thao tác: chưa ghi gì lên web, hoặc bài GUI chưa tự kiểm, thì hỏi lại một lần
-OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025)
+OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025), images (QD-026)
 MAX_STEPS = 90
+GUI_IMAGES = (5, 3)       # task GUI: quá 5 ảnh thì chỉ giữ 3 ảnh mới nhất, ghi chú vẫn còn. Giữ 12 ảnh thì mỗi lượt gửi lại 17-24 nghìn token, ba lượt là hết hạn mức một phút
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
 MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
@@ -449,7 +450,7 @@ class VnptAgent(BaseAgent):
                 remind = prompts.HALF if self.gui else prompts.DRAFT if await self.nothing_written(environment) else None
                 if remind:
                     messages.append({"role": "user", "content": remind.format(left=int(left))})
-            history.compact(messages, used, BUDGET)
+            history.compact(messages, used, BUDGET, *([GUI_IMAGES] if self.gui and "images" not in OFF else []))
             try:
                 short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice,
                                                stick=GUI_STICK if self.gui else 2, render=self.render)

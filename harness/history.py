@@ -60,9 +60,14 @@ def shrink(messages, keep_recent, limit=300):
                     pass
 
 
-def compact(messages, prompt_tokens, budget):
-    """Gọi trước mỗi lượt. Lược theo đợt để giữ cache tiền tố lâu nhất có thể."""
-    drop_images(messages, 12)       # ảnh màn hình khoảng 1.000 token mỗi ảnh
+def count_images(messages):
+    return sum(p.get("type") == "image_url" for m in messages if has_image(m) for p in m["content"])
+
+
+def compact(messages, prompt_tokens, budget, images=(12, 12)):
+    """Gọi trước mỗi lượt. Lược theo đợt để giữ cache tiền tố lâu nhất có thể. images: quá số đầu thì bỏ ảnh cũ, chỉ giữ số sau."""
+    if count_images(messages) > images[0]:
+        drop_images(messages, images[1])       # ảnh màn hình khoảng 1.000 token mỗi ảnh
     if prompt_tokens > budget:
         drop_images(messages, 4)
         shrink(messages, 10)

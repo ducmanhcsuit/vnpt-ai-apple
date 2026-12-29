@@ -364,6 +364,14 @@ async def main():
     history.compact(ms, 20000, 40000); paired(ms)
     kept = [sum(p.get("type") == "image_url" for p in m["content"]) for m in ms if history.has_image(m)]
     assert sum(kept) == 12 and all(f"PC-{i} " in json.dumps(ms, ensure_ascii=False) for i in range(12)), kept
+    # bài GUI chỉ giữ vài ảnh màn hình mới nhất, bỏ theo đợt; ghi chú của các bước cũ vẫn còn đủ
+    ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]; held = []
+    for i in range(12):
+        ms += [{"role": "assistant", "content": "", "tool_calls": [{"id": f"g{i}", "function": {"name": "gui", "arguments": json.dumps({"note": f"PC-{i} 5 triệu"})}}]},
+               {"role": "tool", "tool_call_id": f"g{i}", "content": [dict(out[1]), dict(out[2])]}]
+        history.compact(ms, 9000, 40000, agent.GUI_IMAGES); paired(ms); held.append(history.count_images(ms))
+    assert held == [1, 2, 3, 4, 5, 3, 4, 5, 3, 4, 5, 3] and history.has_image(ms[-1]), held
+    assert all(f"PC-{i} " in json.dumps(ms, ensure_ascii=False) for i in range(12))
     print("ok công cụ gui")
 
     # ảnh bị lược thì điều đã đọc vẫn còn: suy luận ngay sau khi xem ảnh được giữ làm ghi chú nếu model không tự ghi
