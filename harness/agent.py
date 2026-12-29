@@ -19,11 +19,12 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import gui_helper, history, output_check, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.13"
+VERSION = "0.3.16"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = 4             # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
+ACT_AT = 35               # còn hơn chừng này giây thì vẫn kịp một lượt thao tác: chưa ghi gì lên web, hoặc bài GUI chưa tự kiểm, thì hỏi lại một lần
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
 MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
@@ -103,6 +104,10 @@ def out_of_scope(command, instruction, gui=None):
     if extra and CLIENT.search(command):
         return f"đề không cho truy cập {', '.join(sorted(extra))}. Chỉ làm qua những địa chỉ hoặc phần mềm mà đề nêu."
     return None
+
+
+# Lệnh có thể ghi lên web: gửi form hoặc gọi API không phải GET. Rộng tay: nhầm là đã ghi thì chỉ mất một lời nhắc.
+WRITE = re.compile(r"\.(?:post|put|patch|delete)\(|\b(?:POST|PUT|PATCH|DELETE)\b|\bcurl\b[^\n]*\s(?:-d|-F|--data\S*|--form\S*)[\s=]|\burlopen\([^\n]*data\s*=")
 
 
 BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
@@ -203,6 +208,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    acted = False             # đã chạy lệnh nào có thể ghi lên web chưa
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
@@ -237,6 +243,7 @@ class VnptAgent(BaseAgent):
     async def shell(self, env, command, timeout_sec=60):
         limit = int(max(3, min(180, float(timeout_sec or 60), self.deadline - time.monotonic() - 5)))
         self.commands += 1
+        self.acted = self.acted or bool(WRITE.search(command))
         extra = {"PYTHONPATH": GUARD_DIR, "HARNESS_SO_GHI": LEDGER, "HARNESS_LENH": str(self.commands)}
         if re.search(r"không dấu", unicodedata.normalize("NFC", self.instruction), re.I):
             extra["HARNESS_KHONG_DAU"] = "1"
@@ -347,7 +354,8 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.blank, self.told, self.commands = [], [], set(), 0
+        self.stray, self.blank, self.told, self.commands, self.acted = [], [], set(), 0, False
+        web = not self.gui and re.search(r"https?://", instruction)
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -362,7 +370,7 @@ class VnptAgent(BaseAgent):
         self.traj.add("system", system)
         self.traj.add("user", instruction)
 
-        used, verified, hurried, halfway, idle, choice, refused = 0, False, False, False, 0, "auto", 0
+        used, verified, hurried, halfway, idle, choice, refused, pushed = 0, False, False, False, 0, "auto", 0, False
         for _ in range(MAX_STEPS):
             left = self.deadline - time.monotonic()
             if left < 12:
@@ -428,6 +436,9 @@ class VnptAgent(BaseAgent):
                             out += "\n" + prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))
                     elif refused < 2 and self.deadline - time.monotonic() > 30 and (wrong := await self.output_problems(environment)):
                         refused, out = refused + 1, prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))      # tối đa hai lần, phòng khi đề khác mẫu
+                    elif not pushed and self.deadline - time.monotonic() > ACT_AT and (web and not self.acted or self.gui and not verified):
+                        # sắp hết giờ, model hay bỏ thao tác vì ngại rủi ro dù đã có đủ đáp án và còn đủ giờ cho một script
+                        pushed, out = True, (prompts.NOT_ACTED_GUI if self.gui else prompts.NOT_ACTED).format(left=int(self.deadline - time.monotonic()))
                     else:
                         out, done = "OK", True
                 else:

@@ -84,6 +84,11 @@ DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} gi�
          "Thao tác không hoàn tác được trên phần mềm thì làm trước với những đối tượng đã đủ dữ kiện. Sau đó mới xem tiếp chỗ còn thiếu và sửa lại.")
 HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa. " + ACT_FIRST +
                "Ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, trong cùng lượt đó hoặc ngay lượt sau, rồi gọi finish.")
+NOT_ACTED = ("[Harness] CHƯA kết thúc: chưa thấy lần ghi nào lên phần mềm hoặc web mà đề nêu, và còn khoảng {left} giây, đủ cho một hai lượt nữa. "
+             "Nếu đề yêu cầu tạo, sửa, duyệt, đóng hay gửi thì làm NGAY lượt này, gộp mọi đối tượng đã đủ dữ kiện vào một script, đừng đọc hay kiểm tra thêm. "
+             "Nếu đề chỉ cần đọc, hoặc mọi việc đã làm xong, thì gọi finish lại luôn.")
+NOT_ACTED_GUI = ("[Harness] CHƯA kết thúc: còn khoảng {left} giây, đủ cho một hai lượt nữa. So danh sách việc đề yêu cầu với những nút bạn đã bấm và thấy lưu thành công. "
+                 "Còn đối tượng nào đã kết luận mà chưa bấm thì làm NGAY lượt này, không gửi lại việc đã xong. Nếu mọi việc đã xong thì gọi finish lại luôn.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
 NOTED = "[Ghi chú khi đọc ảnh] "
 WORKED = "[Đã tính ở lượt này, lượt sau dùng lại, chỉ tính lại khi có dữ kiện mới] ... "

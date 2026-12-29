@@ -279,6 +279,22 @@ async def main():
     for m in (gap[0], du[0]): assert -1 < m.index("bấm nút") < m.index("hi kết quả đầy đủ nhất") < m.index("gọi finish"), ("sắp hết giờ: thao tác trước, ghi file sau, finish cuối", m)
     print("ok nhắc ghi bản nháp")
 
+    # báo xong khi đề có web hay màn hình mà chưa ghi gì: hỏi lại đúng một lần nếu còn kịp; đã ghi, hoặc đề không có web, thì cho kết thúc
+    async def finishes(limit, instruction, command="ls", n=4):
+        agent.TIME_LIMIT = limit
+        try: _, _, seen, traj = await play([reply(None, ("run_shell", {"command": command}))] + [reply(None, fin)] * n, instruction)
+        finally: agent.TIME_LIMIT = keep
+        for s in seen: paired(s["messages"])
+        return [r["content"] for s in traj["steps"] for r in (s.get("observation") or {}).get("results", [])][1:]
+    shop, gui = "Đóng phiếu tại `http://shop.local:8080`", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"
+    for limit, de, command, want in ((90.0, shop, "curl -s http://shop.local:8080/x", ["CHƯA kết thúc", "OK"]), (90.0, shop, "curl -s http://shop.local:8080/x -d a=1", ["OK"]),
+                                     (90.0, shop, "python3 - <<'E'\nrequests.post(u, data=d)\nE", ["OK"]), (30.0, shop, "ls", ["OK"]), (90.0, "Tính tổng", "ls", ["OK"]),
+                                     (90.0, gui, "ls", ["CHƯA kết thúc", "OK"]), (30.0, gui, "ls", ["OK"]), (500.0, gui, "ls", ["Chưa kết thúc", "OK"]),
+                                     (500.0, shop, "ls", ["Chưa kết thúc", "CHƯA kết thúc", "OK"]), (500.0, shop, "curl -X POST http://shop.local:8080/x", ["Chưa kết thúc", "OK"])):
+        got = await finishes(limit, de, command)
+        assert len(got) == len(want) and all(w in g for w, g in zip(want, got)), (limit, de, command, [g[:60] for g in got])
+    print("ok hỏi lại khi báo xong mà chưa thao tác")
+
     img = {"type": "image_url", "image_url": {"url": "data:x"}}
     ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
     for i in range(30):
