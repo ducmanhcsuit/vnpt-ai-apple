@@ -244,7 +244,24 @@ async def main():
     _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "a"}), ("run_shell", {"command": "b"})),
                                 err(openai.BadRequestError, 400, "maximum context length"), reply(None, fin), reply(None, fin)])
     for s in seen: paired(s["messages"])
-    print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
+    # hạn mức riêng của một model đã hết: đổi model sau khi bị từ chối kéo dài, hết hạn nghỉ thì thử lại đúng một lần
+    clock, asked, back = Clock(), [], [False]
+    async def create(**kw):
+        asked.append((kw["model"], clock.t))
+        if kw["model"] == "x/v-pro" and not back[0]: raise err(openai.RateLimitError, 429)
+        return Stream(reply("ok"))
+    m = llm.LLM("http://x", "k", {n: "x/" + n for n in ("v-pro", "v-swift", "v-flash")}, lambda s: None,
+                client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace(clock=clock, sleep=clock.sleep))
+    turn = lambda: m.call(["v-pro", "v-swift", "v-flash"], [], [], time.monotonic() + 1e6)
+    first = (await turn())[0]
+    assert first == "v-swift" and llm.DENIED_FOR <= clock.t < 120, (first, clock.t)
+    n = len(asked)
+    assert (await turn())[0] == "v-swift" and len(asked) == n + 1, "đang nghỉ thì không hỏi lại model bị từ chối"
+    clock.t += llm.REST; n = len(asked)
+    assert (await turn())[0] == "v-swift" and [x for x, _ in asked[n:]] == ["x/v-pro", "x/v-swift"], asked[n:]
+    clock.t += llm.REST; back[0] = True
+    assert (await turn())[0] == "v-pro" and not m.denied, "hết bị từ chối thì về model chính"
+    print("ok 5xx đổi model, 429 giữ model, 429 kéo dài thì đổi, vượt ngữ cảnh")
 
     llm.asyncio = asyncio
 
