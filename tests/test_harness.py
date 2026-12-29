@@ -7,7 +7,7 @@ import httpx, openai
 from harbor.environments.base import ExecResult
 from harbor.models.agent.context import AgentContext
 from harbor.models.trajectories.trajectory import Trajectory
-from harness import agent, gui_helper, history, llm
+from harness import agent, coords, gui_helper, history, llm, prompts
 
 SLEEP = asyncio.sleep
 os.environ["VNPTAI_MODELS"] = "x/v-swift,x/v-flash,x/v-pro"
@@ -244,6 +244,23 @@ async def main():
     _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "a"}), ("run_shell", {"command": "b"})),
                                 err(openai.BadRequestError, 400, "maximum context length"), reply(None, fin), reply(None, fin)])
     for s in seen: paired(s["messages"])
+    # tọa độ: hội thoại lưu pixel, model dùng thang 0 đến 1000 thấy bản đã đổi, câu trả lời đổi ngược về pixel
+    size, px = (1280, 720), {"note": "n", "actions": [{"type": "click", "x": 640, "y": 180}, {"type": "drag", "x": 64, "y": 72, "to_x": 1280, "to_y": 720},
+                                                     {"type": "shot", "zoom": [0, 0, 640, 360]}, {"type": "type", "text": "x"}], "zoom": [128, 72, 256, 144]}
+    norm = coords.convert("gui", px, size, False, agent.as_list)
+    assert norm["actions"][0] == {"type": "click", "x": 500, "y": 250} and norm["zoom"] == [100, 100, 200, 200], norm
+    assert coords.convert("gui", norm, size, True, agent.as_list) == px and px["actions"][0]["x"] == 640, "đổi đi đổi lại phải như cũ, không sửa bản gốc"
+    assert coords.convert("gui", {"actions": '[{"type":"click","x":500,"y":250}]'}, size, True, agent.as_list)["actions"] == [{"type": "click", "x": 640, "y": 180}]
+    assert coords.convert("gui", {"actions": [{"type": "click", "x": [500, 250]}]}, size, True, agent.as_list)["actions"][0]["x"] == [640, 180]
+    for same in ({"actions": [{"type": "click", "x": 1100, "y": 200}]}, {"actions": "hỏng"}, {"actions": [{"type": "click", "x": "a", "y": 1}]}, {}):
+        assert coords.convert("gui", same, size, True, agent.as_list) == same, same       # vượt 1000 là pixel; tham số hỏng để công cụ tự báo lỗi
+    assert coords.convert("gui", px, None, True, agent.as_list) is px and coords.convert("run_shell", {"x": 5}, size, True, agent.as_list) == {"x": 5}
+    call = {"role": "assistant", "content": "", "tool_calls": [{"id": "1", "type": "function", "function": {"name": "gui", "arguments": json.dumps(px)}}]}
+    msgs = [{"role": "system", "content": prompts.SYSTEM + prompts.GUI}, {"role": "user", "content": "đề ghi pixel"}, call]
+    shown, kit = coords.render(msgs, [*agent.BASE_TOOLS, agent.GUI_TOOL], size, {}, agent.as_list)
+    assert json.loads(shown[2]["tool_calls"][0]["function"]["arguments"]) == norm and json.loads(call["tool_calls"][0]["function"]["arguments"]) == px
+    assert "pixel" not in json.dumps(kit, ensure_ascii=False).lower() and "pixel" not in shown[0]["content"].lower() and shown[1] is msgs[1]
+    print("ok đổi tọa độ theo model")
     # hạn mức riêng của một model đã hết: đổi model sau khi bị từ chối kéo dài, hết hạn nghỉ thì thử lại đúng một lần
     clock, asked, back = Clock(), [], [False]
     async def create(**kw):

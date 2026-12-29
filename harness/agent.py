@@ -16,10 +16,10 @@ from pathlib import Path
 from harbor.agents.base import AgentCapabilities, BaseAgent
 from harbor.agents.terminus_2.terminus_2 import Terminus2
 
-from . import gui_helper, history, output_check, prompts, write_guard
+from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.14"
+VERSION = "0.3.15"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
@@ -212,6 +212,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    screen, sheets = None, {}
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
@@ -285,6 +286,10 @@ class VnptAgent(BaseAgent):
         notes += ["LỖI: " + d["error"]] if d.get("error") else []
         parts = [{"type": "text", "text": " ".join(notes)}] if notes else []
         for im in d["images"]:
+            if req["op"] == "gui" and (m := coords.SCREEN.search(im["label"])):
+                self.screen = int(m[1]), int(m[2])
+            elif req["op"] == "view" and (m := coords.SHEET.search(im["label"])):
+                self.sheets[coords.view_key(req)] = int(m[1]), int(m[2])
             parts += [{"type": "text", "text": f"[{im['label']}]"}, {"type": "image_url", "image_url": {"url": f"data:{im['mime']};base64,{im['data']}"}}]
         return parts if d["images"] else " ".join(notes) or "Không có ảnh."
 
@@ -335,6 +340,17 @@ class VnptAgent(BaseAgent):
             return []
 
     # ---------- vòng lặp chính ----------
+    def render(self, short, messages, tools):
+        return coords.render(messages, tools, self.screen, self.sheets, as_list) if short in coords.SCALED else (messages, tools)
+
+    def to_pixel(self, short, msg):
+        """Đổi tọa độ trong câu trả lời của model dùng thang 0 đến 1000 về pixel, để hội thoại và công cụ chỉ thấy pixel."""
+        for t in (msg.tool_calls or []) if short in coords.SCALED else []:
+            args, bad = self.parse(t.function.arguments)
+            if not bad:
+                size = coords.size_for(t.function.name, args, self.screen, self.sheets)
+                t.function.arguments = json.dumps(coords.convert(t.function.name, args, size, True, as_list), ensure_ascii=False)
+
     def record(self, short, r, msg, context):
         u = r.usage
         p, c = (u.prompt_tokens or 0, u.completion_tokens or 0) if u else (0, 0)
@@ -358,6 +374,7 @@ class VnptAgent(BaseAgent):
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
         self.stray, self.blank, self.told, self.commands = [], [], set(), 0
+        self.screen, self.sheets = None, {}       # cỡ màn hình và cỡ từng ảnh đã xem, để đổi tọa độ (coords.py)
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -388,7 +405,7 @@ class VnptAgent(BaseAgent):
             history.compact(messages, used, BUDGET)
             try:
                 short, r = await self.llm.call(order, messages, tools, self.deadline, "low" if hurried else "medium", choice,
-                                               stick=GUI_STICK if self.gui else 2)
+                                               stick=GUI_STICK if self.gui else 2, render=self.render)
             except ContextTooLong as e:
                 self.logger.warning("ngữ cảnh quá dài: %s", e)
                 if len(messages) <= 3:
@@ -406,6 +423,7 @@ class VnptAgent(BaseAgent):
                 self.logger.error("dừng sớm: %s: %s", type(e).__name__, str(e)[:300])
                 break
             msg, choice = r.choices[0].message, "auto"
+            self.to_pixel(short, msg)
             used, step = self.record(short, r, msg, context)
             said = history.keep_reading(messages, msg.content, getattr(msg, "reasoning_content", None))
             if not msg.tool_calls:

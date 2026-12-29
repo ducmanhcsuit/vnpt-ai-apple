@@ -191,8 +191,8 @@ class LLM:
         self.resting[short] = now + REST
         return True
 
-    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2):
-        """order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model, riêng câu trả lời bị cắt vì quá dài thì hai lần là đổi. Hết giờ thì ném lỗi gateway cuối cùng."""
+    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2, render=None):
+        """render(short, messages, tools): bản hội thoại và công cụ dành riêng cho model đó. order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model, riêng câu trả lời bị cắt vì quá dài thì hai lần là đổi. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
         fails, strikes, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0, 0.0, None
         while True:
@@ -208,9 +208,10 @@ class LLM:
             # đủ stick lần lỗi liên tiếp (không tính 429) thì đổi model
             ready = [m for m in order if self.resting.get(m, 0) <= self.pace.clock()] or order
             short = ready[(strikes // stick) % len(ready)]
+            msgs, kit = render(short, messages, tools) if render else (messages, tools)
             try:
                 r = await self.ask(min(CALL_TIMEOUTS[min(fails, 2)], left),
-                    model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
+                    model=self.models[short], messages=msgs, tools=kit, tool_choice=tool_choice,
                     max_tokens=max_tokens, temperature=0.6 if think else 0.3, **self.options(short, think))
                 self.answered = True
                 self.denied.pop(short, None)
