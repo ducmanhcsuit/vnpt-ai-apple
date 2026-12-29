@@ -17,9 +17,13 @@ Việc tiếp theo:
 
 Từ 29/12 không còn tập `holdout`, xem QD-023.
 
-## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, test offline đạt, CHƯA đo trên gateway (27/12/2026)
+## Harness 0.3.8: 0.3.2 cộng ba quy tắc ngắn, đo xen kẽ `bien-the` 10/12 so với 11/12 của 0.3.2, chưa chốt (27/12/2026)
 
-Nhánh `harness-0.3.7`, tách từ 0.3.6, xem QD-013 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: đo khi gateway bớt nghẽn, xen kẽ với bản mốc để hai bản chịu cùng tình trạng gateway, rồi `dev` và `holdout`.
+Nhánh `harness-0.3.8`, tách từ `main`; thư mục `harness/` và `tests/` lấy lại từ 0.3.4 (0.3.2 cộng hai quy tắc), thêm quy tắc không tạo bản ghi thử. Xem QD-014 trong [quyet-dinh.md](quyet-dinh.md). Phân tích: `eval/runs/20261227-1258-bien-the-ab-h038-h032/phan-tich.md`. Việc tiếp theo: đo xen kẽ với 0.3.2 trên các bài web của `dev`, rồi `holdout`.
+
+## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, đo xen kẽ `bien-the` 7/12 so với 9/12 của 0.3.2, không giữ (27/12/2026)
+
+Nhánh `harness-0.3.7`, tách từ 0.3.6, xem QD-013 trong [quyet-dinh.md](quyet-dinh.md). Phân tích: `eval/runs/20261227-0243-bien-the-ab-h037-h032/phan-tich.md`.
 
 ## Harness 0.3.6: sửa đọc lệch ảnh và tạo bản ghi thử, đo `bien-the` 9/12, chưa giữ (26/12/2026)
 

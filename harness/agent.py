@@ -16,19 +16,21 @@ from pathlib import Path
 from harbor.agents.base import AgentCapabilities, BaseAgent
 from harbor.agents.terminus_2.terminus_2 import Terminus2
 
-from . import gui_helper, history, prompts
+from . import gui_helper, history, output_check, prompts
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.7"
+VERSION = "0.3.8"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
-ASK_AT = 30               # còn hơn chừng này giây mới hỏi lại về thao tác chưa làm: đủ cho một lần gọi model
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
 MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
 PUT_HELPER = f"echo {base64.b64encode(gui_helper.CODE.encode()).decode()} | base64 -d > {HELPER}"
+GUARD_DIR, LEDGER = "/tmp/.vnpt_py", "/tmp/.vnpt_ghi"       # write_guard.py được Python trong container tự nạp qua PYTHONPATH
+PUT_GUARD = (f"mkdir -p {GUARD_DIR}; echo {base64.b64encode(Path(__file__).with_name('write_guard.py').read_bytes()).decode()} "
+             f"| base64 -d > {GUARD_DIR}/sitecustomize.py")
 PACKAGES = "openpyxl pillow requests beautifulsoup4"      # ít gói, không biên dịch .pyc: đỡ ghi đĩa khi chạy song song
 WHEELS = Path(__file__).with_name("wheels")     # mang theo vì môi trường task của vòng 2 không có mạng (mục 6.2 tài liệu nộp bài)
 WHEELS_IN = "/tmp/.harness_wheels"
@@ -82,6 +84,12 @@ def detect_gui(instruction):
 # Lục hệ thống thay vì làm theo đường mà đề nêu. Chặn ở đây vì nhắc trong prompt không đủ: model vẫn thử.
 PROBE = re.compile(r"\bfind\s+(?:-\w+\s+)*/(?!app\b|tmp\b)|\bps\s+(?:aux|-e|-A)|\b(?:netstat|nmap|lsof)\b|\bss\s+-|" + re.escape(HELPER))
 HOST = re.compile(r"\b((?:[\w\-]+\.)+local|localhost|127\.0\.0\.1)\b")
+# Công cụ hoặc thư viện có thể kết nối mạng. Lệnh không có thứ nào ở đây thì địa chỉ lạ chỉ là chữ trong file, ví dụ khi sửa cấu hình.
+CLIENT = re.compile(
+    r"\b(?:curl|wget|getent|nslookup|telnet|openssl|psql|mysql|redis-cli|mongosh?|lynx|w3m|chromium|chrome|firefox|playwright|selenium|urlopen|open_connection|create_connection)\b"
+    r"|/dev/(?:tcp|udp)/|\bfetch\(|\bsocket\.\w|\brequests\.\w|\burllib\d?\b|\bhttp\.client\b"
+    r"|(?:^|[\s;|&(`])(?:nc|ncat|socat|ssh|scp|sftp|rsync|ftp|dig|ping)\s"
+    r"|\b(?:import|from)\b[^\n]*\b(?:requests|socket|httpx|aiohttp|websockets?|smtplib|imaplib|poplib|ftplib|telnetlib|paramiko|psycopg2?|pymysql|redis|pymongo|sqlalchemy|xmlrpc)\b", re.M)
 
 
 def out_of_scope(command, instruction, gui=None):
@@ -91,13 +99,9 @@ def out_of_scope(command, instruction, gui=None):
     if PROBE.search(command):
         return "lệnh này lục hệ thống ngoài phạm vi đề. Chỉ dùng file trong /app và những đường mà đề nêu."
     extra = set(HOST.findall(command)) - set(HOST.findall(instruction))
-    if extra:
+    if extra and CLIENT.search(command):
         return f"đề không cho truy cập {', '.join(sorted(extra))}. Chỉ làm qua những địa chỉ hoặc phần mềm mà đề nêu."
     return None
-
-
-# Dấu hiệu lệnh có ghi lên web app (gửi form). Thà nhận nhầm là đã ghi còn hơn nhắc oan.
-WRITES = re.compile(r"\.(?:post|put|patch|delete)\(|\bRequest\([^\n]*\bdata\s*=|\burlopen\([^\n]*\bdata\s*=|\bcurl\b(?:\\\n|[^\n|;])*\s(?:--data|--form|--request|-[a-zA-Z]*[dFX])")
 
 
 BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
@@ -122,7 +126,7 @@ def as_list(v):
     return v or None
 
 
-SNAPSHOT, NEW, BLANK = "/tmp/.vnpt_files", "@@NEW@@", "@@BLANK@@"
+SNAPSHOT, NEW, BLANK, GUARD = "/tmp/.vnpt_files", "@@NEW@@", "@@BLANK@@", "@@GUARD@@"
 BLANK_VALUE = r'(^|[:,[])[[:space:]]*(null|NaN|"")[[:space:]]*([],}]|$)'       # giá trị rỗng trong file JSON
 
 
@@ -136,7 +140,8 @@ def watched(command, root="/app", snap=SNAPSHOT):
     Giữ nguyên mã thoát của command."""
     return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
             f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; "
-            f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; exit $rc")
+            f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; "
+            f"[ -f {LEDGER}.tin ] && sed 's/^/\\n{GUARD}/' {LEDGER}.tin && rm -f {LEDGER}.tin; exit $rc")
 
 
 def split_new(stdout, label=NEW):
@@ -146,15 +151,24 @@ def split_new(stdout, label=NEW):
 
 
 def doubtful_write(command, out):
-    """Lời nhắc khi lệnh vừa gửi POST mà kết quả in ra không đáng tin, hoặc None; tin theo và gửi lại sẽ thành ghi trùng.
-    - requests tự đi theo chuyển trang và bỏ cookie đặt trong headers: trang sau báo 401 dù lần ghi đã thành công.
-    - curl -X POST -L gửi lại POST tới trang chuyển tiếp: trang đó thường báo lỗi dù lần ghi đã thành công."""
-    if re.search(r"\bcurl\b", command) and re.search(r"(-X|--request)[\s=]*['\"]?POST\b", command) \
-            and re.search(r"\s(--location|-[a-zA-Z]*L[a-zA-Z]*)(?=\s|$)", command):
-        return prompts.DOUBTFUL_CURL
+    """Lời nhắc khi script Python vừa gửi POST mà kết quả có 401, hoặc None. requests tự đi theo chuyển trang và bỏ
+    cookie đặt trong headers, nên trang sau báo 401 dù lần ghi đã thành công; gửi lại sẽ thành ghi trùng."""
     if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
         return prompts.DOUBTFUL
     return None
+
+
+def guard_notes(lines):
+    """Lời nhắc từ các dòng mà write_guard để lại: đã ghi gì, lần gửi nào trùng nên không gửi, nội dung nào không dấu."""
+    kinds = {k: [x.split("\t", 1)[1] for x in lines if x.startswith(k + "\t")] for k in ("ghi", "lap", "khongdau")}
+    out = []
+    if kinds["lap"]:
+        out.append(prompts.REPEATED.format(n=len(kinds["lap"]), writes="\n".join("- " + x for x in kinds["lap"][:6])))
+    if kinds["khongdau"]:
+        out.append(prompts.UNACCENTED.format(writes="\n".join("- " + x for x in kinds["khongdau"][:3])))
+    if 0 < len(kinds["ghi"]) <= 4:        # script ghi hàng loạt thì đã tự in kết quả
+        out.append(prompts.WRITTEN.format(writes="\n".join("- " + x for x in kinds["ghi"])))
+    return "\n".join(out)
 
 
 def clip(text, limit=MAX_OUT):
@@ -188,8 +202,6 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
-    wrote = False             # đã có lệnh nào gửi dữ liệu lên web app chưa
-    many = False              # lượt này model xem nhiều ảnh cùng lúc
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
 
     @staticmethod
@@ -210,7 +222,7 @@ class VnptAgent(BaseAgent):
         local = f"{have} || timeout 60 {pip} --no-index --find-links {WHEELS_IN} {PACKAGES}; rc=$?; rm -rf {WHEELS_IN}; exit $rc"
         # dự phòng khi gói mang theo không hợp với image: tải từ mạng, không có mạng thì bỏ cuộc nhanh
         net = f"{have} || timeout 60 {pip} --retries 1 --timeout 8 {PACKAGES}"
-        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (local, 75), (net, 75)):
+        for cmd, limit in ((snapshot(), 30), (PUT_HELPER, 30), (PUT_GUARD, 30), (local, 75), (net, 75)):
             try:
                 r = await environment.exec(cmd, timeout_sec=limit)
                 if r.return_code:
@@ -223,10 +235,16 @@ class VnptAgent(BaseAgent):
     # ---------- công cụ ----------
     async def shell(self, env, command, timeout_sec=60):
         limit = int(max(3, min(180, float(timeout_sec or 60), self.deadline - time.monotonic() - 5)))
-        extra = {"DISPLAY": self.gui["display"]} if self.gui and "display" in self.gui else None
+        self.commands += 1
+        extra = {"PYTHONPATH": GUARD_DIR, "HARNESS_SO_GHI": LEDGER, "HARNESS_LENH": str(self.commands)}
+        if re.search(r"không dấu", unicodedata.normalize("NFC", self.instruction), re.I):
+            extra["HARNESS_KHONG_DAU"] = "1"
+        if self.gui and "display" in self.gui:
+            extra["DISPLAY"] = self.gui["display"]
         r = await env.exec(watched(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
         stdout, self.stray = split_new(r.stdout)
         stdout, self.blank = split_new(stdout, BLANK)
+        stdout, wrote = split_new(stdout, GUARD)
         if re.search(r'null|rỗng|để trống|""', unicodedata.normalize("NFC", self.instruction), re.I):
             self.blank = []       # đề có nói tới giá trị rỗng: model tự quyết
         out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
@@ -237,6 +255,8 @@ class VnptAgent(BaseAgent):
         empty = [p for p in self.blank if (BLANK, p) not in self.told]
         self.told.update((BLANK, p) for p in empty)
         note += "\n" + prompts.EMPTY.format(files=", ".join(empty)) if empty else ""
+        guard = guard_notes(wrote)
+        note += "\n" + guard if guard else ""
         doubt = doubtful_write(command, out)
         note += "\n" + doubt if doubt else ""
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + note
@@ -263,10 +283,9 @@ class VnptAgent(BaseAgent):
                 reason = out_of_scope(str(args["command"]), self.instruction, self.gui)
                 if reason:
                     return "Harness từ chối, lệnh CHƯA chạy: " + reason
-                self.wrote = self.wrote or bool(WRITES.search(str(args["command"])))
                 return await self.shell(env, str(args["command"]), args.get("timeout_sec"))
             if name == "view_image":
-                return await self.helper(env, {"op": "view", "path": str(args["path"]), "page": args.get("page"), "crop": as_list(args.get("crop")), "tag": self.many})
+                return await self.helper(env, {"op": "view", "path": str(args["path"]), "page": args.get("page"), "crop": as_list(args.get("crop"))})
             if name == "gui" and self.gui:
                 return await self.helper(env, {"op": "gui", "gui": self.gui, "actions": as_list(args.get("actions")), "zoom": as_list(args.get("zoom"))})
             return f"Không có công cụ {name}."
@@ -285,6 +304,24 @@ class VnptAgent(BaseAgent):
         except Exception as e:
             self.logger.warning("không kiểm tra được /app/output: %s", e)
             return False
+
+    async def output_problems(self, env):
+        """Lỗi chắc chắn của các file kết quả so với đề. Không kiểm tra được thì coi như không có lỗi."""
+        want = output_check.paths(unicodedata.normalize("NFC", self.instruction))[:10]
+        if not want:
+            return []
+        # mỗi file một dòng: "-" là chưa có; file không phải JSON chỉ lấy vài byte đầu
+        cmd = "; ".join(f"[ -f {shlex.quote(p)} ] && {{ head -c {400_000 if p.endswith('.json') else 8} {shlex.quote(p)} | base64 -w0; echo; }} || echo -" for p in want)
+        try:
+            r = await env.exec(cmd, timeout_sec=10)
+            lines = (r.stdout or "").split("\n")[:len(want)]
+            if len(lines) < len(want):
+                return []
+            files = {p: None if x == "-" else base64.b64decode(x, validate=True) for p, x in zip(want, lines)}
+            return output_check.problems(unicodedata.normalize("NFC", self.instruction), files)
+        except Exception as e:
+            self.logger.warning("không kiểm được file kết quả: %s", e)
+            return []
 
     # ---------- vòng lặp chính ----------
     def record(self, short, r, msg, context):
@@ -309,8 +346,7 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.blank, self.told, self.wrote = [], [], set(), False
-        web = not self.gui and bool(HOST.search(instruction))
+        self.stray, self.blank, self.told, self.commands = [], [], set(), 0
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
         models = {n.split("/")[-1]: n for n in names}
         conn = self.model_connection
@@ -324,7 +360,7 @@ class VnptAgent(BaseAgent):
         self.traj.add("system", system)
         self.traj.add("user", instruction)
 
-        used, verified, hurried, halfway, asked, idle, choice = 0, False, False, False, False, 0, "auto"
+        used, verified, hurried, halfway, idle, choice, refused = 0, False, False, False, 0, "auto", 0
         for _ in range(MAX_STEPS):
             left = self.deadline - time.monotonic()
             if left < 12:
@@ -371,8 +407,6 @@ class VnptAgent(BaseAgent):
                 {"id": t.id, "type": "function", "function": {"name": t.function.name,
                  "arguments": t.function.arguments if not self.parse(t.function.arguments)[1] else "{}"}} for t in msg.tool_calls]})
             results, done = [], False
-            views, seen, missed = [t.id for t in msg.tool_calls if t.function.name == "view_image"], [], []
-            self.many = len(views) > 1
             for t in msg.tool_calls:
                 args, bad = self.parse(t.function.arguments)
                 if bad:
@@ -381,25 +415,20 @@ class VnptAgent(BaseAgent):
                     if len(msg.tool_calls) > 1:
                         out = "Hãy xem kết quả các công cụ khác trước, rồi gọi finish riêng."
                     elif not verified and self.deadline - time.monotonic() > HURRY_AT:
+                        wrong = await self.output_problems(environment)
                         verified, out = True, (prompts.VERIFY_GUI if self.gui else prompts.VERIFY).format(instruction=instruction)
                         if self.stray:
                             out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
                         if self.blank:
                             out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
-                        if web and not self.wrote:
-                            asked, out = True, out + "\n" + prompts.UNTOUCHED
-                    elif not (verified or asked) and (self.gui or web and not self.wrote) and self.deadline - time.monotonic() > ASK_AT:
-                        asked, out = True, prompts.UNTOUCHED      # hết giờ tự kiểm: hỏi đúng một câu trước khi cho kết thúc
+                        if wrong:
+                            out += "\n" + prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))
+                    elif refused < 2 and self.deadline - time.monotonic() > 30 and (wrong := await self.output_problems(environment)):
+                        refused, out = refused + 1, prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))      # tối đa hai lần, phòng khi đề khác mẫu
                     else:
                         out, done = "OK", True
                 else:
                     out = await self.dispatch(environment, t.function.name, args)
-                if self.many and t.id in views:
-                    name = str(args.get("path") or "?").rsplit("/", 1)[-1] + (f" trang {args['page']}" if args.get("page") else "")
-                    (seen if isinstance(out, list) else missed).append(name)
-                    if t.id == views[-1] and seen:
-                        ask = prompts.READ.format(seen=", ".join(seen)) + (prompts.UNREAD.format(missed=", ".join(missed)) if missed else "")
-                        out = [*out, {"type": "text", "text": ask}] if isinstance(out, list) else out + "\n" + ask
                 messages.append({"role": "tool", "tool_call_id": t.id, "content": out})
                 text = out if isinstance(out, str) else "\n".join(p.get("text", "[ảnh]") for p in out)
                 results.append({"source_call_id": t.id, "content": text})
