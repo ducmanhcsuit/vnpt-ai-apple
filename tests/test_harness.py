@@ -486,6 +486,18 @@ async def main():
     print("ok ba quy tắc ngắn")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
 
+    # HARNESS_ACT_FIRST=0 trả đúng nguyên văn lời nhắc trước 0.3.11; mặc định thì nhắc thao tác trước
+    def hurry(**env):
+        code = "import json; from harness import prompts as p; print(json.dumps([p.HURRY, p.HURRY_EMPTY, p.ACT_FIRST]))"
+        clean = {k: v for k, v in os.environ.items() if k != "HARNESS_ACT_FIRST"}
+        return json.loads(subprocess.check_output([sys.executable, "-c", code], env={**clean, **env}, cwd=Path(__file__).resolve().parent.parent))
+    assert hurry(HARNESS_ACT_FIRST="0")[:2] == [
+        "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish.",
+        "[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, rồi gọi finish."]
+    normal, empty, act = hurry()
+    assert act in normal and act in empty
+    print("ok công tắc HARNESS_ACT_FIRST")
+
 
 # Hai phần phải chờ thật và test_guard.py chạy ở tiến trình riêng, song song với phần còn lại. Chạy một phần: python tests/test_harness.py stream
 PARTS = {"stream": stream, "broken_gateway": broken_gateway, "main": main}

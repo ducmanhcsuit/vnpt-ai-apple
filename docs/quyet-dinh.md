@@ -77,6 +77,13 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Đo 28/12 trên bien-the, A/B xen kẽ**: 0.3.9 11/12, 0.3.2 7/12, chờ nhịp ngang nhau (345 và 348 giây). Chặn thư không dấu kích hoạt 1 lượt và lượt đó đúng; chặn ghi trùng và kiểm file chưa kích hoạt. 5 lượt sai của 0.3.2 là E7 ×2, E10 ×2, E1 ×1, không lượt nào thuộc loại lỗi bản này chặn. Kết luận: không thấy gây hại, chưa chứng tỏ được tăng điểm nhiều
 - **Giới hạn**: chỉ thấy lần ghi qua thư viện `requests`; không thấy `curl`, `urllib` và thao tác trên màn hình. Đổi trạng thái A → B → A bằng cùng một nội dung thì lần thứ ba bị coi là trùng, model phải kèm `X-Gui-Lai`
 
+### QD-019 · 29/12 · Bản 0.3.13: soát chữ không dấu trong cả script trước lần ghi đầu tiên
+- **Trạng thái**: đã sửa trên 0.3.12, test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: E2, tái hiện offline, chưa thấy ở lượt chạy nào. Script ghi xong một ghi chú ngắn không dấu (dưới 8 từ nên không bị chặn) rồi mới bị chặn ở thư dài; ghi chú đó không sửa được nữa, gửi lại đủ dấu thì thành hai bản ghi
+- **Quyết định / Kết quả**: Khi trong mã của script có câu tiếng Việt không dấu, harness dừng trước lần ghi đầu tiên của script đó. Mỗi câu chỉ dừng một lần: chạy lại nguyên script thì đi tiếp, vì câu đó có thể chỉ là dữ liệu đối chiếu; nếu nó thật sự được gửi thì vẫn bị chặn ở lần gửi đó. Bỏ qua chú thích, docstring, `print` và thông báo lỗi
+- **Sửa thêm trong cùng bản**: lời nhắc `UNACCENTED` không còn hứa phần đã ghi sẽ không bị ghi trùng, mà dặn giữ nguyên chữ hoặc bỏ khỏi script. `HARNESS_ACT_FIRST=0` dùng lại nguyên văn hai lời nhắc trước 0.3.11 (trước đó câu bị cụt nên nhánh đối chứng bị lệch)
+- **Giới hạn**: script chỉ có câu ngắn vẫn lọt; nội dung đọc từ file ngoài hoặc từ module tự viết thì chỉ được kiểm ở từng lần gửi; `curl` và thao tác trên màn hình không được kiểm
+
 ### QD-018 · 29/12 · Bản 0.3.12: sửa các lỗi tìm được khi review 0.3.9–0.3.11
 - **Trạng thái**: đã sửa trên 0.3.11, test offline đạt, CHƯA đo trên gateway
 - **Bối cảnh**: review code 0.3.9–0.3.11, tái hiện offline, chưa thấy ở lượt chạy nào. Hai bản ghi chỉ khác dấu ("Hòa" và "Hoa") bị coi là trùng nên lần sau không được ghi; thư đủ dấu dạng NFD có thể bị chặn và khóa JSON dạng NFD bị báo sai; khối JSON ví dụ gọi API bị lấy làm mẫu file kết quả

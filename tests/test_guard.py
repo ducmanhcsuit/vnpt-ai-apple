@@ -3,7 +3,7 @@ import json, os, subprocess, sys, tempfile, threading, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from harness import output_check, write_guard
+from harness import output_check, prompts, write_guard
 
 GOT = []
 
@@ -41,6 +41,11 @@ def script(code, same=False, **env):
     said = notes.read_text(encoding="utf-8").splitlines() if notes.exists() else []
     notes.unlink(missing_ok=True)
     return r.stdout.strip(), r.stderr, said
+
+
+def shell(command, **env):
+    """Như script, nhưng chạy cả một lệnh bash (để thử file và heredoc)."""
+    return script("import os, subprocess; e={**os.environ}; " + f"subprocess.run(['timeout','20','bash','-c',{command!r}], env=e)", **env)
 
 
 def new(note="Đơn theo thư", kh="KH-1", more="allow_redirects=False", path="/new"):
@@ -91,10 +96,43 @@ def main():
     n = len(GOT)
     out, err, said = script(new(note=body)); assert len(GOT) == n and "không dấu" in err and said[0].startswith("unaccented\t"), (out, err, said)
     script(new(note=body), HARNESS_ALLOW_UNACCENTED="1"); script(new(note=good)); script(new(note=body, kh="KH-3", more="headers={'X-Gui-Lai':'1'}")); assert len(GOT) == n + 3
+    # thư không nằm sẵn trong script (ở đây viết ngược) nên ghi chú ngắn không dấu đứng trước đã được ghi: giữ nguyên chữ thì không ghi lại, thêm dấu thì thành bản ghi mới.
+    # Lời nhắc UNACCENTED phải nói đúng như vậy
+    short = lambda t: new(note=t, kh="KH-30")
+    n = len(GOT); _, _, said = script(short("Da giao hang") + new(note=body, kh="KH-31").replace(repr(body), repr(body[::-1]) + "[::-1]")); assert len(GOT) == n + 1 and [s.split("\t")[0] for s in said] == ["written", "unaccented"], said
+    script(short("Da giao hang") + new(note=good, kh="KH-31")); assert len(GOT) == n + 2
+    script(short("Đã giao hàng") + new(note=good, kh="KH-31")); assert len(GOT) == n + 3
+    told = prompts.UNACCENTED.format(writes="- x"); assert "giữ nguyên từng chữ" in told and "sẽ tạo thêm bản ghi" in told and '{"X-Gui-Lai": "1"}' in told, told
+    # câu không dấu nằm sẵn trong script: dừng ngay ở lần ghi đầu, ghi chú ngắn đứng trước chưa bị gửi
+    def letter(k, note="Da giao hang"):
+        return f"import requests\nten='Lan'\n" + new(note=note, kh="KH-4").replace("U+", repr(URL) + "+") + k
+    send = f"requests.post({URL!r}+'/thu', data={{'t': t}}, allow_redirects=False)\n"
+    f_string = 't=f"Kinh gui {ten}, chung toi xac nhan {ten} da dat phong hop"\n'
+    plus = 't="Kinh gui " + ten + ", chung toi thong bao phieu " + ten + " chua thanh toan"\n'
+    joined = 't="\\n".join(["Kinh gui quy khach", "Chung toi xin cam on", f"Tong tien {ten}"])\n'
+    for i, t in enumerate((f_string, plus, joined)):
+        (TMP / f"s{i}.py").write_text(letter(t + send), encoding="utf-8")
+        run = [f"python3 {TMP}/s{i}.py", f"python3 - <<'EOF'\n{letter(t + send)}EOF", f"cd /tmp; python3 <<EOF | cat\n{letter(t + send)}EOF\necho xong"][i]
+        n = len(GOT); _, err, said = shell(run); assert len(GOT) == n and len(said) == 1 and said[0].startswith("unaccented\t") and "trong script có câu" in said[0], (run, err, said)
+    # bắt lỗi rồi chạy tiếp trong cùng một lệnh thì vẫn dừng; sửa đủ dấu cả script thì ghi đủ, mỗi thứ một lần
+    old = "De nghi quy khach thanh toan phieu nay truoc ngay mai, xin cam on"
+    tries = f"T={old!r}\nfor k in ('KH-5','KH-6'):\n  try: requests.post(U+'/new', data={{'kh':k,'note':'Da giao'}}, allow_redirects=False)\n  except requests.RequestException: pass\n"
+    n = len(GOT); script(tries); assert len(GOT) == n
+    # câu chỉ để đối chiếu, không gửi: chạy lại nguyên script thì đi; còn nếu gửi thật thì vẫn bị chặn
+    script(tries); assert len(GOT) == n + 2
+    n = len(GOT); script(new(note=old)); assert len(GOT) == n
+    fixed = letter("t='Kính gửi Lan, chúng tôi xác nhận đã đặt phòng họp'\n" + send, note="Đã giao hàng")
+    n = len(GOT); script(fixed); assert len(GOT) == n + 2
+    # docstring, chú thích, print, thông báo lỗi không được gửi nên không tính; đề cho phép không dấu hoặc cố ý gửi thì thôi
+    other = "Chung toi xac nhan khong the giao phieu nay truoc ngay mai"
+    quiet = f"{other!r}\n# {other}\nprint({other!r})\nassert 1, {other!r}\n"
+    n = len(GOT); script(quiet + new(kh="KH-7")); assert len(GOT) == n + 1
+    script(f"x={other!r}\n" + new(kh="KH-8"), HARNESS_ALLOW_UNACCENTED="1"); assert len(GOT) == n + 2
+    script(f"x={other!r}\n" + new(kh="KH-8", more="headers={'X-Gui-Lai':'1'}, allow_redirects=False")); assert len(GOT) == n + 3
     # thư có tệp đính kèm cũng được kiểm; tên và nội dung tệp thì không
     mail = "r=requests.post(U+'/thu', data={'noi_dung':%r}, files={'f':('bao gia.txt',%r.encode())}, allow_redirects=False)"
     n = len(GOT); _, err, said = script(mail % (body, "x")); assert len(GOT) == n and said[0].startswith("unaccented\t"), (err, said)
-    script(mail % (good, body)); assert len(GOT) == n + 1
+    script((mail % (good, body[::-1])).replace(".encode()", "[::-1].encode()")); assert len(GOT) == n + 1
     assert write_guard.unaccented("De nghi Quy cong ty xem lai bang gia moi va phan hoi truoc thu Sau")
     for t in ("Re: Dat hang cho phong hoc moi", "Please confirm the order and send the invoice to our office by Monday, thank you",
               good + " Thư gốc: " + body[:40], "/app/output/bao_cao_thanh_toan_khong_duoc_xoa.pdf", "SELECT ten FROM khach WHERE ma = 1"):

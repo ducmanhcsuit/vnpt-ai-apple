@@ -1,5 +1,9 @@
 # Tiến độ (cập nhật 29/12/2026)
 
+## Harness 0.3.13: soát chữ không dấu trong cả script trước lần ghi đầu, test offline đạt, CHƯA đo trên gateway (29/12/2026)
+
+Xem QD-019 trong [quyet-dinh.md](quyet-dinh.md). Các việc đo còn nợ của 0.3.12 dưới đây nay làm trên bản này.
+
 ## Harness 0.3.12: sửa các lỗi tìm được khi review 0.3.9–0.3.11, test offline đạt, CHƯA đo trên gateway (29/12/2026)
 
 Xem QD-018 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: phát lại ca `mcDXdUa` trên máy có job cũ, rồi đo xen kẽ trên `dev` với `HARNESS_GUI_STICK=2` và với `HARNESS_ACT_FIRST=0` để tách hai thay đổi của QD-017, sau đó mới đo `holdout`.
