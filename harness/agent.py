@@ -19,13 +19,13 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.19"
+VERSION = "0.3.20"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 ACT_AT = 35               # còn hơn chừng này giây thì vẫn kịp một lượt thao tác: chưa ghi gì lên web, hoặc bài GUI chưa tự kiểm, thì hỏi lại một lần
-OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025), images, tight (QD-026)
+OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025), images, tight (QD-026), table (QD-027)
 MAX_STEPS = 90
 TIGHT, SHORT_AFTER = 24_000, 40.0       # bài đã phải chờ hạn mức tổng cộng từ 40 giây thì lược hội thoại từ 24 nghìn token: hạn mức tính theo token mỗi phút, lượt 30-40 nghìn thì cứ hai lượt lại chờ 30-50 giây
 GUI_IMAGES = (5, 3)       # task GUI: quá 5 ảnh thì chỉ giữ 3 ảnh mới nhất, ghi chú vẫn còn. Giữ 12 ảnh thì mỗi lượt gửi lại 17-24 nghìn token, ba lượt là hết hạn mức một phút
@@ -120,6 +120,10 @@ WRITE = re.compile(r"\.(?:post|put|patch|delete)\(|\b(?:POST|PUT|PATCH|DELETE)\b
 
 
 BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
+
+TABLE = re.compile(r"[\w\-]+\.csv\b")
+SHOWN = re.compile(r"\b(?:cat|head|tail|sed|less|more)\b|\bprint\(")
+CALC = re.compile(r"DictReader|csv\.reader|read_csv|\bawk\b|split\(\s*[\"'][,;]|sqlite|loadtxt")       # script có đọc bảng theo từng ô
 
 
 def as_list(v):
@@ -287,8 +291,27 @@ class VnptAgent(BaseAgent):
         broke = "Traceback (most recent call last)" in out or "/app/output" in command
         old = old if broke and "stale" not in OFF else []
         self.failed = self.commands if old else self.failed
-        notes = self.reminders(command, out, wrote, old)
+        hand = self.by_hand(command, out) if "table" not in OFF else None
+        notes = self.reminders(command, out, wrote, old) + ([hand] if hand else [])
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + late + "".join("\n" + x for x in notes)
+
+    def by_hand(self, command, out):
+        """Bảng chỉ mới in ra xem mà chưa script nào đọc theo từng ô: nhắc lúc in ra, và nhắc lại một lần khi đã ghi kết quả.
+        Model tra bảng đúng ở lượt đầu, vài lượt sau nhẩm lại từ trí nhớ thì hay sai một hai dòng."""
+        if ".csv" in command and CALC.search(command):
+            self.scripted = True
+        if self.scripted:
+            return None
+        first = not self.tables
+        if ".csv" in command and SHOWN.search(command):
+            self.tables += [n for n in dict.fromkeys(TABLE.findall(command) + TABLE.findall(out)) if n not in self.tables and not re.search(r"output/\S*" + re.escape(n), self.instruction + command)]
+        if not self.tables or not first and self.typed:
+            return None
+        files = ", ".join(self.tables[:4])
+        if WRITE.search(command) or re.search(r"output/", command) and re.search(r">|open\(|dump", command):
+            self.typed = True
+            return prompts.TYPED.format(files=files)
+        return prompts.TABLE.format(files=files) if first else None
 
     def reminders(self, command, out, wrote, old=()):
         """Các lời nhắc kèm sau kết quả một lệnh. Mỗi tệp thừa hay file có giá trị rỗng chỉ nhắc một lần."""
@@ -422,6 +445,7 @@ class VnptAgent(BaseAgent):
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
         self.stray, self.blank, self.told, self.commands, self.acted, self.failed = [], [], set(), 0, False, 0
+        self.tables, self.scripted, self.typed = [], False, False
         web = not self.gui and re.search(r"https?://", instruction)
         self.screen, self.sheets = None, {}       # cỡ màn hình và cỡ từng ảnh đã xem, để đổi tọa độ (coords.py)
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]

@@ -102,6 +102,10 @@ COPIED = ("[Bản chép độc lập của một model khác, chỉ để đối
 STALE = ("[Harness] Script vừa hỏng nên {files} vẫn là bản cũ, chưa có kết quả mới. Sửa lỗi rồi chạy lại cho tới khi ghi xong; "
          "sửa trên script đã có, không gõ lại kết quả từ trí nhớ.")
 STILL_STALE = "[Harness] {files} chưa được ghi lại kể từ lần script hỏng gần nhất. Mở ra xem có đúng là kết quả cuối cùng không."
+TABLE = ("[Harness] {files}: nếu kết quả phải lọc, tra theo thứ tự ưu tiên hay cộng trừ từ bảng này thì để script đọc thẳng tệp, in từng dòng được giữ hay bỏ, "
+         "rồi lấy kết quả từ chính script đó. Không nhẩm, không gõ lại từ trí nhớ.")
+TYPED = ("[Harness] Vừa ghi kết quả mà chưa script nào đọc {files} theo từng ô. Nếu kết quả có dùng bảng này thì viết script đọc thẳng tệp, áp đúng quy tắc của đề, "
+         "so với kết quả vừa ghi và sửa chỗ khác nhau. Không dùng tới thì bỏ qua.")
 PENDING = ("[Harness] CHƯA kết thúc: bạn khai còn việc chưa xong và còn khoảng {left} giây:\n{items}\nLàm NGAY những việc đã đủ dữ kiện, không gửi lại việc đã xong, rồi gọi finish. "
            "Việc nào thật sự không làm được thì bỏ qua và gọi finish lại.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"

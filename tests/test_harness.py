@@ -518,6 +518,17 @@ async def main():
         assert ["/app/output/a.csv" in o for o in out] == want and agent.OLD not in "".join(out), (cmd, out)
     print("ok báo file kết quả cũ khi script hỏng")
 
+    # bảng chỉ in ra xem: nhắc một lần lúc in, một lần khi ghi kết quả; đã có script đọc theo từng ô, hoặc bảng là file kết quả, thì không
+    show, calc = "cat /app/files/ty_gia.csv", "python3 -c \"import csv; print(list(csv.DictReader(open('ty_gia.csv'))))\""
+    save, post = "echo 1 > /app/output/a.json", "curl -s http://x/y -d a=1"
+    for cmds, want in (([show, show, save, save], "B-G-"), ([show, post, save], "BG-"), ([show, calc, save], "B--"), ([calc, show, save], "---"), (["ls /app", save], "--"),
+                       (["cat /app/output/ket_qua.csv", save], "--"), ([show + "; " + save, save], "G-")):
+        _, _, seen, traj = await play([reply(None, ("run_shell", {"command": c})) for c in cmds] + [reply(None, fin)] * 3, "Ghi `/app/output/ket_qua.csv` và `/app/output/a.json`")
+        out = [r["content"] for s in traj["steps"][2:] for r in s["observation"]["results"]][:len(cmds)]
+        got = "".join("G" if "Vừa ghi kết quả mà chưa script" in o else "B" if "không gõ lại từ trí nhớ" in o else "-" for o in out)
+        assert got == want, (cmds, got, want)
+    print("ok nhắc tính bảng bằng script")
+
     # file JSON kết quả có giá trị rỗng: báo ngay sau lệnh, mỗi file một lần, nhắc lại lúc tự kiểm; đề cho phép để trống thì không báo
     for f in (app / "output").iterdir(): f.unlink()
     empty = lambda text: ((app / "output/kết quả.json").write_text(text), agent.split_new(sh(agent.watched("echo ra; exit 3", str(app), str(snap))).stdout, agent.BLANK))[1][1]
