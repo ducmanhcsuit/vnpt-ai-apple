@@ -382,6 +382,17 @@ async def main():
     assert held == [1, 2, 3, 4, 5, 3, 4, 5, 3, 4, 5, 3] and history.has_image(ms[-1]), held
     assert all(f"PC-{i} " in json.dumps(ms, ensure_ascii=False) for i in range(12))
     print("ok công cụ gui")
+    # mã ghi chú lần đầu được đối chiếu với bản đọc độc lập của ảnh trước đó: chỉ báo khi ảnh có mã gần giống mà model chưa ghi, mỗi mã một lần
+    look = lambda note: reply(None, ("gui", {"note": note, "actions": [{"type": "shot"}]}))
+    async def warned(*notes, copy="DH-44190\nDH-41912\nKH-4139"):
+        _, _, seen, traj = await play([look(n) for n in notes] + [reply(None, fin)] * 3, "Màn hình ảo (`DISPLAY=:99`), đơn DH-40000", env=GuiEnv(), copy=copy)
+        for s in seen: paired(s["messages"])
+        return ["đọc nhầm" in r["content"] for s in traj["steps"][2:2 + len(notes)] for r in s["observation"]["results"]]
+    assert await warned("mở danh sách", "có DH-41912, DH-41910 của KH-4139", "từ chối DH-41910") == [False, True, False]
+    assert await warned("mở danh sách", "có DH-41912, DH-44190 của KH-4139") == [False, False]
+    assert await warned("DH-41910", "đơn DH-40000, HD-99871, thư M-12") == [False, False]        # chưa có ảnh; mã trong đề; mã không giống mã nào trên ảnh
+    assert await warned("mở", "có DH-41910", copy=err(openai.RateLimitError, 429)) == [False, False]
+    print("ok đối chiếu mã trên màn hình")
 
     # ảnh bị lược thì điều đã đọc vẫn còn: suy luận ngay sau khi xem ảnh được giữ làm ghi chú nếu model không tự ghi
     class ViewEnv(Env):

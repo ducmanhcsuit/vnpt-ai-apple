@@ -99,6 +99,10 @@ COPY = ("Chép lại nguyên văn mọi chữ trong ảnh, mỗi dòng một dò
         "Chữ nào không chắc thì ghi các khả năng trong ngoặc vuông. Ảnh không có chữ thì chỉ trả lời: KHÔNG CÓ CHỮ.")
 COPIED = ("[Bản chép độc lập của một model khác, chỉ để đối chiếu CHỮ và DẤU, có thể sai vài chữ. Chữ số đã che bằng #, bạn tự đọc từ ảnh]\n{text}\n"
           "[Hết bản chép. Họ tên, từ nào khác với điều bạn đọc thì phóng to đúng chỗ đó rồi mới chốt.]")
+CODES = ("Liệt kê mọi mã nhìn thấy trong ảnh (chữ in hoa kèm số, như mã đơn, mã phiếu, mã khách), mỗi dòng một mã, đúng từng chữ số, không thêm gì khác. "
+         "Không có mã nào thì chỉ trả lời: KHÔNG CÓ CHỮ.")
+MISREAD = ("[Harness] Có thể bạn vừa đọc nhầm mã trên màn hình trước. Mã bạn ghi không có trong bản đọc độc lập của ảnh đó:\n{codes}\n"
+           "Phóng to đúng dòng đó để chốt, rồi dùng mã đúng ở mọi bước sau và trong file kết quả.")
 STALE = ("[Harness] Script vừa hỏng nên {files} vẫn là bản cũ, chưa có kết quả mới. Sửa lỗi rồi chạy lại cho tới khi ghi xong; "
          "sửa trên script đã có, không gõ lại kết quả từ trí nhớ.")
 STILL_STALE = "[Harness] {files} chưa được ghi lại kể từ lần script hỏng gần nhất. Mở ra xem có đúng là kết quả cuối cùng không."

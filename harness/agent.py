@@ -4,6 +4,7 @@
 """
 import asyncio
 import base64
+import difflib
 import json
 import os
 import re
@@ -19,13 +20,13 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.23"
+VERSION = "0.3.24"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 ACT_AT = 35               # còn hơn chừng này giây thì vẫn kịp một lượt thao tác: chưa ghi gì lên web, hoặc bài GUI chưa tự kiểm, thì hỏi lại một lần
-OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025), images, tight (QD-026), table (QD-027)
+OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025), images, tight (QD-026), table (QD-027), codes (QD-030)
 MAX_STEPS = 90
 TIGHT, SHORT_AFTER = 24_000, 40.0       # bài đã phải chờ hạn mức tổng cộng từ 40 giây thì lược hội thoại từ 24 nghìn token: hạn mức tính theo token mỗi phút, lượt 30-40 nghìn thì cứ hai lượt lại chờ 30-50 giây
 GUI_IMAGES = (5, 3)       # task GUI: quá 5 ảnh thì chỉ giữ 3 ảnh mới nhất, ghi chú vẫn còn. Giữ 12 ảnh thì mỗi lượt gửi lại 17-24 nghìn token, ba lượt là hết hạn mức một phút
@@ -130,6 +131,8 @@ BARE_KEY = re.compile(r'"(?:[^"\\]|\\.)*"|([{,]\s*)([A-Za-z_]\w*)(?=\s*:)')
 TABLE = re.compile(r"[\w\-]+\.csv\b")
 SHOWN = re.compile(r"\b(?:cat|head|tail|sed|less|more)\b|\bprint\(")
 CALC = re.compile(r"DictReader|csv\.reader|read_csv|\bawk\b|split\(\s*[\"'][,;]|sqlite|loadtxt")       # script có đọc bảng theo từng ô
+
+CODE = re.compile(r"\b[A-Z]{1,5}-?\d{3,}\b")       # mã đơn, mã phiếu, mã khách trên màn hình
 
 
 def as_list(v):
@@ -390,6 +393,21 @@ class VnptAgent(BaseAgent):
         context.n_input_tokens, context.n_output_tokens = context.n_input_tokens + spent[0], context.n_output_tokens + spent[1]
         step["extra"]["copy_tokens"] = spent
 
+    async def misread(self, note, context, step):
+        """Mã được ghi chú lần đầu mà bản đọc độc lập của ảnh vừa xem không có, trong khi có mã gần giống model chưa ghi: nhiều khả năng đọc nhầm.
+        Đọc nhầm ở danh sách thì model mang mã sai đó tới tận file kết quả, dù các trang sau hiện mã đúng."""
+        fresh = [c for c in dict.fromkeys(CODE.findall(note)) if c not in self.codes]
+        self.codes.update(fresh)
+        if not fresh or not self.shots or "codes" in OFF:
+            return None
+        read = await asyncio.gather(*(self.llm.copy_text(u, prompts.CODES) for u in self.shots[-2:]))
+        context.n_input_tokens, context.n_output_tokens = context.n_input_tokens + sum(r[1] for r in read), context.n_output_tokens + sum(r[2] for r in read)
+        step["extra"]["copy_tokens"] = [sum(r[1] for r in read), sum(r[2] for r in read)]
+        seen = set(CODE.findall("\n".join(r[0] or "" for r in read)))
+        near = {c: difflib.get_close_matches(c, [x for x in seen - self.codes if len(x) == len(c)], n=2, cutoff=0.75) for c in fresh if c not in seen}
+        pairs = [f"{c}: trên ảnh có {' và '.join(xs)}" for c, xs in near.items() if xs]
+        return prompts.MISREAD.format(codes=bullets(pairs)) if pairs else None
+
     async def still_stale(self, env):
         """File kết quả chưa được ghi lại kể từ lần script hỏng gần nhất."""
         try:
@@ -453,6 +471,7 @@ class VnptAgent(BaseAgent):
         self.gui, self.instruction = detect_gui(instruction), instruction
         self.stray, self.blank, self.told, self.commands, self.acted, self.failed = [], [], set(), 0, False, 0
         self.tables, self.scripted, self.typed = [], False, False
+        self.shots, self.codes = [], set(CODE.findall(instruction))      # ảnh của lần xem màn hình gần nhất, các mã đã biết
         web = not self.gui and re.search(r"https?://", instruction)
         self.screen, self.sheets = None, {}       # cỡ màn hình và cỡ từng ảnh đã xem, để đổi tọa độ (coords.py)
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
@@ -548,7 +567,14 @@ class VnptAgent(BaseAgent):
                     else:
                         out, done = "OK", True
                 else:
-                    out = await self.dispatch(environment, t.function.name, args)
+                    look = self.gui and t.function.name == "gui"
+                    out, wrong_code = await asyncio.gather(self.dispatch(environment, t.function.name, args), self.misread(str(args.get("note") or ""), context, step) if look else asyncio.sleep(0))
+                    if look and isinstance(out, list):
+                        self.shots = [p["image_url"]["url"] for p in out if p["type"] == "image_url"]
+                    if wrong_code:
+                        out = out + [{"type": "text", "text": wrong_code}] if isinstance(out, list) else out + "\n" + wrong_code
+                    if not look:
+                        self.codes.update(CODE.findall(out if isinstance(out, str) else history.text_of({"content": out})))
                 messages.append({"role": "tool", "tool_call_id": t.id, "content": out})
                 text = out if isinstance(out, str) else "\n".join(p.get("text", "[ảnh]") for p in out)
                 results.append({"source_call_id": t.id, "content": text})
