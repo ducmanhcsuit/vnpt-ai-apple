@@ -19,14 +19,15 @@ ls "$stage"/code/harness/wheels/*.whl >/dev/null 2>&1 || fail "harness/ không c
 
 echo "== 2. Tìm bí mật"
 if find "$stage/code" -name '.env*' -o -name 'api-keys*' | grep .; then fail "có file bí mật"; fi
-if [ -f "$root/.env.team" ]; then
+for env in "$root"/.env.team*; do      # đội có thể có nhiều key
+  [ -f "$env" ] || continue
   # so với giá trị thật của key, chỉ in tên file chứ không in key
   while IFS='=' read -r name value; do
     value=$(echo "$value" | tr -d "\"'\r"); case "$name" in *KEY*|*TOKEN*|*SECRET*) ;; *) continue ;; esac
     [ ${#value} -ge 8 ] || continue
     if grep -rlF -- "$value" "$stage/code"; then fail "có giá trị của $name trong mã"; fi
-  done < "$root/.env.team"
-fi
+  done < "$env"
+done
 
 echo "== 3. Dựng image $tag"
 docker build --provenance=false --sbom=false --platform linux/amd64 -t $tag "$stage/code"
@@ -58,8 +59,8 @@ with zipfile.ZipFile('$out/code.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for p in sorted(pathlib.Path('.').rglob('*')):
         if p.is_file(): z.write(p)")
 mkdir "$stage/zip"; python3 -m zipfile -e "$out/code.zip" "$stage/zip"
-(cd "$stage/zip" && find harness -type f -print0 | sort -z | xargs -0 sha256sum) > "$stage/a"
-docker run --rm --network none --entrypoint sh $tag -c 'find harness -type f -print0 | sort -z | xargs -0 sha256sum' > "$stage/b"
+(cd "$stage/zip" && find harness -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$stage/a"
+docker run --rm --network none --entrypoint sh $tag -c 'find harness -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum' > "$stage/b"
 diff "$stage/a" "$stage/b" || fail "mã trong ZIP khác mã trong image"
 echo "mã trong ZIP và image khớp $(wc -l < "$stage/a") file"
 
