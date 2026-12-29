@@ -335,6 +335,15 @@ async def main():
     for m in ms:
         for c in m.get("tool_calls") or []: json.loads(c["function"]["arguments"])
     history.emergency(ms); paired(ms); assert len(ms) <= 14 and ms[1]["content"] == "đề" and ms[3]["role"] == "assistant"
+    # thiếu hạn mức thì lược từ ngưỡng thấp hơn và nhẹ tay hơn; dưới ngưỡng, hoặc đủ hạn mức, thì để nguyên
+    def long():
+        ms = [{"role": "system", "content": "s"}, {"role": "user", "content": "đề"}]
+        for i in range(12):
+            ms += [{"role": "assistant", "content": "", "tool_calls": [{"id": f"c{i}", "function": {"name": "r", "arguments": "{}"}}]}, {"role": "tool", "tool_call_id": f"c{i}", "content": f"K{i} " + "z" * 5000}]
+        return ms
+    for used, tight, first in ((30000, None, 5003), (20000, 24000, 5003), (30000, 24000, 1000), (45000, 24000, 300)):
+        ms = long(); history.compact(ms, used, 40000, tight=tight); paired(ms)
+        assert first <= len(ms[3]["content"]) < first + 200 and len(ms[-1]["content"]) > 5000, (used, tight, len(ms[3]["content"]))
     print("ok lược hội thoại")
     # công cụ gui: mảng gửi dạng chuỗi, nhiều ảnh trong một kết quả, ghi chú còn lại sau khi ảnh bị xóa
     assert agent.as_list('[{"type": "shot"}], "zoom": 1}') == [{"type": "shot"}] and agent.as_list([]) is None and agent.as_list("[1,2]") == [1, 2]
