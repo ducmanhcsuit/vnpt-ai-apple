@@ -19,12 +19,13 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.16"
+VERSION = "0.3.17"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 ACT_AT = 35               # còn hơn chừng này giây thì vẫn kịp một lượt thao tác: chưa ghi gì lên web, hoặc bài GUI chưa tự kiểm, thì hỏi lại một lần
+OFF = set(os.environ.get("HARNESS_OFF", "").split(","))      # tắt từng phần để đo riêng: copy, stale, pending (QD-025)
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
 MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
@@ -54,7 +55,9 @@ BASE_TOOLS = [
          {"command": {"type": "string"}, "timeout_sec": {"type": "integer", "description": "Mặc định 60, tối đa 180"}}, ["command"]),
     tool("view_image", "Xem một ảnh hoặc một trang PDF trong container.",
          {"path": {"type": "string"}, "page": {"type": "integer", "description": "Trang PDF, từ 1"}, "crop": ZOOM, "note": NOTE}, ["path", "note"]),
-    tool("finish", "Báo đã hoàn thành nhiệm vụ.", {"summary": {"type": "string"}}, ["summary"]),
+    tool("finish", "Báo đã hoàn thành nhiệm vụ.",
+         {"pending": {"type": "array", "items": {"type": "string"}, "description": "Từng việc đề yêu cầu (thao tác, thư, file, đối tượng phải xét) mà chưa làm hoặc chưa thấy lưu thành công. Xong hết thì []"},
+          "summary": {"type": "string"}}, ["pending", "summary"]),
 ]
 GUI_TOOL = tool(
     "gui", "Thao tác lần lượt trên màn hình rồi trả về ảnh màn hình mới. Bỏ trống actions để chỉ chụp. Tọa độ là pixel trên ảnh màn hình.",
@@ -137,6 +140,7 @@ def as_list(v):
 
 
 SNAPSHOT, NEW, BLANK, GUARD = "/tmp/.vnpt_files", "@@NEW@@", "@@BLANK@@", "@@GUARD@@"
+MARK, OLD = "/tmp/.vnpt_moc", "@@OLD@@"      # mốc giờ trước mỗi lệnh, nghỉ 20 ms vì giờ của tệp chỉ chính xác vài mili giây; file kết quả không được ghi lại trong lệnh hỏng
 BLANK_VALUE = r'(^|[:,[])[[:space:]]*(null|NaN|"")[[:space:]]*([],}]|$)'       # giá trị rỗng trong file JSON
 
 
@@ -145,11 +149,11 @@ def snapshot(root="/app", snap=SNAPSHOT):
     return f"find {root} -path {root}/output -prune -o -type f -print > {snap}"
 
 
-def watched(command, root="/app", snap=SNAPSHOT):
+def watched(command, root="/app", snap=SNAPSHOT, mark=MARK):
     """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả và các file JSON kết quả có giá trị rỗng.
     Giữ nguyên mã thoát của command."""
     notes = LEDGER + write_guard.NOTES
-    return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
+    return (f"touch {mark}; sleep 0.02; (\n{command}\n)\nrc=$?; [ $rc -ne 0 ] && cp -p {mark} {mark}.$HARNESS_COMMAND && find {root}/output -type f ! -newer {mark} 2>/dev/null | head -n 5 | sed 's/^/\\n{OLD}/'; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
             f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; "
             f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; "
             f"[ -f {notes} ] && sed 's/^/\\n{GUARD}/' {notes} && rm -f {notes}; exit $rc")
@@ -167,6 +171,15 @@ def doubtful_write(command, out):
     if re.search(r"\brequests\b", command) and re.search(r"\.post\(", command) and re.search(r"(?<!\d)401(?!\d)", out):
         return prompts.DOUBTFUL
     return None
+
+
+def pending_items(args):
+    """Các việc model tự khai là chưa xong khi gọi finish. Khai trống, "không có", hoặc sai kiểu thì coi như xong."""
+    try:
+        items = as_list(args.get("pending")) or []
+    except ValueError:
+        return []
+    return [str(x)[:200] for x in items if str(x).strip() and not re.match(r"(?i)\s*(không(?: có(?: việc)?(?: nào)?)?|none|\[\]|đã xong(?: hết)?)\s*\.?\s*$", str(x))][:8]
 
 
 def bullets(items):
@@ -217,6 +230,7 @@ class Trajectory:
 class VnptAgent(BaseAgent):
     MODEL_CONNECTION = Terminus2.MODEL_CONNECTION
     capabilities = AgentCapabilities(base_url=True, atif=True)
+    failed = 0                # số thứ tự của lệnh gần nhất bị hỏng mà để lại file kết quả cũ, 0 là chưa có
     acted = False             # đã chạy lệnh nào có thể ghi lên web chưa
     screen, sheets = None, {}
     stray = blank = ()        # tệp mới ngoài /app/output; file kết quả có giá trị rỗng, theo lệnh shell gần nhất
@@ -263,21 +277,25 @@ class VnptAgent(BaseAgent):
         stdout, self.stray = split_new(r.stdout)
         stdout, self.blank = split_new(stdout, BLANK)
         stdout, wrote = split_new(stdout, GUARD)
+        stdout, old = split_new(stdout, OLD)
         if re.search(r'null|rỗng|để trống|""', unicodedata.normalize("NFC", self.instruction), re.I):
             self.blank = []       # đề có nói tới giá trị rỗng: model tự quyết
         out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
         late = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
-        notes = self.reminders(command, out, wrote)
+        broke = "Traceback (most recent call last)" in out or "/app/output" in command
+        old = old if broke and "stale" not in OFF else []
+        self.failed = self.commands if old else self.failed
+        notes = self.reminders(command, out, wrote, old)
         return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + late + "".join("\n" + x for x in notes)
 
-    def reminders(self, command, out, wrote):
+    def reminders(self, command, out, wrote, old=()):
         """Các lời nhắc kèm sau kết quả một lệnh. Mỗi tệp thừa hay file có giá trị rỗng chỉ nhắc một lần."""
         fresh = [p for p in self.stray if p not in self.told]
         self.told.update(fresh)
         empty = [p for p in self.blank if (BLANK, p) not in self.told]
         self.told.update((BLANK, p) for p in empty)
         notes = [prompts.STRAY.format(files=", ".join(fresh)) if fresh else None, prompts.EMPTY.format(files=", ".join(empty)) if empty else None,
-                 guard_notes(wrote), doubtful_write(command, out)]
+                 prompts.STALE.format(files=", ".join(old)) if old else None, guard_notes(wrote), doubtful_write(command, out)]
         return [x for x in notes if x]
 
     async def helper(self, env, req):
@@ -327,6 +345,27 @@ class VnptAgent(BaseAgent):
         except Exception as e:
             self.logger.warning("không kiểm tra được /app/output: %s", e)
             return False
+
+    async def copy_images(self, shown, context, step):
+        """Thêm bản chép độc lập vào kết quả của các lần xem ảnh trong lượt này. shown: [(nội dung tin nhắn tool, dòng kết quả trong trajectory)]."""
+        jobs = [(out, line, self.llm.copy_text(p["image_url"]["url"], prompts.COPY)) for out, line in shown for p in out if p["type"] == "image_url"]
+        spent = [0, 0]
+        for (out, line, _), (text, tin, tout) in zip(jobs, await asyncio.gather(*(j[2] for j in jobs))):
+            spent = [spent[0] + tin, spent[1] + tout]
+            if text:
+                out.append({"type": "text", "text": prompts.COPIED.format(text=clip(text, 2500))})
+                line["content"] += "\n" + out[-1]["text"]
+        context.n_input_tokens, context.n_output_tokens = context.n_input_tokens + spent[0], context.n_output_tokens + spent[1]
+        step["extra"]["copy_tokens"] = spent
+
+    async def still_stale(self, env):
+        """File kết quả chưa được ghi lại kể từ lần script hỏng gần nhất."""
+        try:
+            r = await env.exec(f"[ -f {MARK}.{self.failed} ] && find /app/output -type f ! -newer {MARK}.{self.failed} 2>/dev/null | head -n 5 | sed 's/^/{OLD}/'", timeout_sec=10)
+            return split_new(r.stdout, OLD)[1]
+        except Exception as e:
+            self.logger.warning("không kiểm được file cũ: %s", e)
+            return []
 
     async def output_problems(self, env):
         """Lỗi chắc chắn của các file kết quả so với đề. Không kiểm tra được thì coi như không có lỗi."""
@@ -380,7 +419,7 @@ class VnptAgent(BaseAgent):
         start = time.monotonic()
         self.deadline = start + TIME_LIMIT
         self.gui, self.instruction = detect_gui(instruction), instruction
-        self.stray, self.blank, self.told, self.commands, self.acted = [], [], set(), 0, False
+        self.stray, self.blank, self.told, self.commands, self.acted, self.failed = [], [], set(), 0, False, 0
         web = not self.gui and re.search(r"https?://", instruction)
         self.screen, self.sheets = None, {}       # cỡ màn hình và cỡ từng ảnh đã xem, để đổi tọa độ (coords.py)
         names = [n.strip() for n in os.environ["VNPTAI_MODELS"].split(",") if n.strip()]
@@ -445,7 +484,7 @@ class VnptAgent(BaseAgent):
             messages.append({"role": "assistant", "content": said, "tool_calls": [
                 {"id": t.id, "type": "function", "function": {"name": t.function.name,
                  "arguments": t.function.arguments if not self.parse(t.function.arguments)[1] else "{}"}} for t in msg.tool_calls]})
-            results, done = [], False
+            results, done, shown = [], False, []
             for t in msg.tool_calls:
                 args, bad = self.parse(t.function.arguments)
                 if bad:
@@ -458,12 +497,16 @@ class VnptAgent(BaseAgent):
                         verified, out = True, (prompts.VERIFY_GUI if self.gui else prompts.VERIFY).format(instruction=instruction)
                         if self.stray:
                             out += "\n" + prompts.STRAY.format(files=", ".join(self.stray))
+                        if self.failed and (old := await self.still_stale(environment)):
+                            out += "\n" + prompts.STILL_STALE.format(files=", ".join(old))
                         if self.blank:
                             out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
                         if wrong:
                             refused, out = refused + 1, out + "\n" + prompts.WRONG.format(problems=bullets(wrong))
                     elif refused < 2 and self.deadline - time.monotonic() > 30 and (wrong := await self.output_problems(environment)):
                         refused, out = refused + 1, prompts.WRONG.format(problems=bullets(wrong))      # tối đa hai lần, phòng khi đề khác mẫu
+                    elif not pushed and "pending" not in OFF and self.deadline - time.monotonic() > ACT_AT and (todo := pending_items(args)):
+                        pushed, out = True, prompts.PENDING.format(left=int(self.deadline - time.monotonic()), items=bullets(todo))
                     elif not pushed and self.deadline - time.monotonic() > ACT_AT and (web and not self.acted or self.gui and not verified):
                         # sắp hết giờ, model hay bỏ thao tác vì ngại rủi ro dù đã có đủ đáp án và còn đủ giờ cho một script
                         pushed, out = True, (prompts.NOT_ACTED_GUI if self.gui else prompts.NOT_ACTED).format(left=int(self.deadline - time.monotonic()))
@@ -474,7 +517,12 @@ class VnptAgent(BaseAgent):
                 messages.append({"role": "tool", "tool_call_id": t.id, "content": out})
                 text = out if isinstance(out, str) else "\n".join(p.get("text", "[ảnh]") for p in out)
                 results.append({"source_call_id": t.id, "content": text})
+                if t.function.name == "view_image" and isinstance(out, list) and "copy" not in OFF:
+                    shown.append((out, results[-1]))
                 step["observation"] = {"results": results}
+                self.traj.save()
+            if shown and self.deadline - time.monotonic() > ACT_AT:
+                await self.copy_images(shown, context, step)
                 self.traj.save()
             if done:
                 break

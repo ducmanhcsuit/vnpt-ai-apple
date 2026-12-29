@@ -15,6 +15,7 @@ INFRA = (openai.RateLimitError, openai.InternalServerError, openai.APIConnection
 # Nhưng tối cùng ngày, 14 trong 23 request bị gateway giữ 10-12 giây rồi vẫn trả lời, cắt lúc đó là bỏ phí. Vì vậy lặng quá SILENCE giây
 # thì gửi thêm một request dự phòng mà chưa bỏ request cũ, cái nào có mẩu đầu trước thì dùng; lặng thêm SILENCE giây nữa mới coi là treo.
 SILENCE = 12.0
+COPIERS, COPY_LIMIT, COPY_REST = ("v-flash", "v-swift"), 8.0, 60.0       # model chép ảnh để đối chiếu, giây chờ tối đa, giây nghỉ sau khi bị 429
 CALL_TIMEOUTS = (45, 60, 60)        # giới hạn cả câu trả lời, phòng khi model suy luận lan man
 # Gateway chia hạn mức token theo từng model (mục 3.8 tài liệu API v1.2), nên một model có thể bị từ chối mãi trong khi model khác còn chạy.
 DENIED, DENIED_FOR, REST = 3, 40.0, 120.0     # bị 429 từng này lần liên tiếp, kéo dài từng này giây, thì cho model đó nghỉ REST giây
@@ -95,6 +96,7 @@ class LLM:
                                                    default_headers={"Connection": "close"})     # kết nối cũ có thể bị cắt ngầm làm request treo
         self.models, self.log, self.pace = models, log, pace or PACE
         self.stats = {}         # của lần gọi gần nhất: giây chờ nhịp, giây trả lời, số lần treo, số lần quá dài, số 429
+        self.copying, self.no_copy = None, {}       # giới hạn số ảnh chép cùng lúc; model tạm không dùng để chép tới lúc nào
         self.answered = False   # task này đã nhận được câu trả lời nào chưa
         self.backups = 0        # lần gọi gần nhất có phải gửi request dự phòng không
         self.denied, self.resting = {}, {}      # model: (số 429 liên tiếp, lúc bắt đầu); model: nghỉ tới lúc nào
@@ -180,6 +182,25 @@ class LLM:
             t.id = t.id or f"{rid}-{i}"
         msg = NS(content="".join(content) or None, reasoning_content="".join(thought) or None, tool_calls=[calls[i] for i in sorted(calls)] or None)
         return NS(id=rid, usage=usage, choices=[NS(finish_reason=finish, message=msg)])
+
+    async def copy_text(self, url, prompt):
+        """Chữ trong một ảnh do model khác chép, không biết model chính đã đọc ra gì. Trả về (chữ hoặc None, token vào, token ra).
+        Chỉ để đối chiếu nên mọi trục trặc đều bỏ qua, không thử lại, không tính vào nhịp chung."""
+        self.copying = self.copying or asyncio.Semaphore(3)
+        async with self.copying:
+            short = next((m for m in COPIERS if m in self.models and self.no_copy.get(m, 0) <= time.monotonic()), None)
+            if short is None:
+                return None, 0, 0
+            try:
+                r = await asyncio.wait_for(self.client.chat.completions.create(
+                    model=self.models[short], temperature=0.0, max_tokens=1200, **self.options(short, None),
+                    messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]}]), COPY_LIMIT)
+                text, u = (r.choices[0].message.content or "").strip(), r.usage
+                return (None if not text or "KHÔNG CÓ CHỮ" in text[:40] else text), (u.prompt_tokens or 0) if u else 0, (u.completion_tokens or 0) if u else 0
+            except Exception as e:
+                self.no_copy[short] = time.monotonic() + COPY_REST
+                self.log(f"[llm] {short}: không chép được ảnh: {type(e).__name__}")
+                return None, 0, 0
 
     def denial(self, short, order):
         """Ghi một lần 429. Trả về True nếu model này bị từ chối kéo dài mà còn model khác để thử: cho nó nghỉ, hết hạn nghỉ thì thử lại một lần."""

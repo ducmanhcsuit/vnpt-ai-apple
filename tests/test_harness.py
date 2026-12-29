@@ -54,10 +54,14 @@ class Env:
         return ExecResult(stdout="ket qua", stderr="", return_code=0)
 
 
-async def play(script, instruction="làm đi", pace=None, env=None):
+async def play(script, instruction="làm đi", pace=None, env=None, copy="KHÔNG CÓ CHỮ"):
     d = Path(tempfile.mkdtemp()); seen = []
     async def create(**kw):
         seen.append(json.loads(json.dumps(kw["messages"])) and dict(kw, messages=json.loads(json.dumps(kw["messages"]))))
+        if not kw.get("stream"):        # chép ảnh để đối chiếu
+            seen.pop()
+            if isinstance(copy, Exception): raise copy
+            return NS(choices=[NS(message=NS(content=copy))], usage=NS(prompt_tokens=800, completion_tokens=60))
         x = script.pop(0)
         if isinstance(x, Exception): raise x
         return Stream(x)
@@ -386,6 +390,26 @@ async def main():
     assert nói[1] == "Đã ghi rõ: MA-1 còn 25, tổng 66 triệu, tạo đơn ngay" and nói[2] == "", nói
     print("ok giữ kết quả đã tính")
 
+    # chép ảnh độc lập: bản chép đi kèm ảnh, không lộ điều model chính đã đọc, tính vào token; hỏng, hết chữ hoặc bị tắt thì như không có
+    def last_view(seen): return next(m["content"] for m in reversed(seen[-1]["messages"]) if m["role"] == "tool" and isinstance(m["content"], list))
+    view = lambda: [reply(None, xem, xem), reply(None, fin), reply(None, fin)]
+    _, ctx, seen, traj = await play(view(), env=ViewEnv(), copy="Họ tên: Trần Văn A"); got = last_view(seen); paired(seen[-1]["messages"])
+    assert "Trần Văn A" in got[-1]["text"] and "đối chiếu" in got[-1]["text"] and sum(p["type"] == "image_url" for p in got) == 1, got
+    assert ctx.n_input_tokens == 3 * 100 + 2 * 800 and ctx.n_output_tokens == 3 * 5 + 2 * 60, (ctx.n_input_tokens, ctx.n_output_tokens)
+    assert "Trần Văn A" in json.dumps(traj["steps"][2]["observation"], ensure_ascii=False) and traj["steps"][2]["extra"]["copy_tokens"] == [1600, 120]
+    for bad in ("KHÔNG CÓ CHỮ", err(openai.RateLimitError, 429), RuntimeError("x")):
+        _, _, seen, _ = await play(view(), env=ViewEnv(), copy=bad); assert [p["type"] for p in last_view(seen)] == ["text", "image_url"], bad
+    agent.OFF = {"copy"}; _, _, seen, _ = await play(view(), env=ViewEnv(), copy="Trần Văn A"); agent.OFF = set()
+    assert "Trần Văn A" not in json.dumps(seen[-1]["messages"], ensure_ascii=False)
+    print("ok chép ảnh độc lập để đối chiếu")
+
+    # model tự khai còn việc chưa xong thì nhắc làm nốt đúng một lần; khai trống thì thôi
+    left = lambda x: ("finish", {"pending": x, "summary": "s"})
+    for x, n in ((["Chưa gửi thư cho kế toán"], 1), ([], 0), (["không có"], 0), ("hỏng", 0), ('["Đơn B chưa duyệt"]', 1), (["Không có quyền duyệt đơn B nên chưa duyệt"], 1)):
+        _, _, seen, traj = await play([reply(None, left(x))] * 4); out = [r["content"] for s in traj["steps"][2:] for r in s["observation"]["results"]]
+        assert ["khai còn việc" in o for o in out] == [False] + [True] * n + [False] and out[-1] == "OK", (x, out)
+    print("ok khai việc còn thiếu")
+
     # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
     box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"
     for name, body in (("identify", "echo 1280 800"), ("import", 'for a; do f=$a; done; echo x > "$f"'), ("convert", 'for a; do f=${a#png8:}; done; echo x > "$f"'),
@@ -461,6 +485,21 @@ async def main():
     _, _, seen, _ = await play([reply(None, ls), reply(None, fin), reply(None, fin)])
     assert "ngoài /app/output" not in json.dumps(seen[-1]["messages"][2:], ensure_ascii=False)
     print("ok báo tệp thừa")
+
+    # script hỏng mà file kết quả cũ còn đó: nêu tên file cũ; file vừa ghi trong lệnh đó, hoặc lệnh chạy xong, thì không
+    mark = snap.parent / (app.name + ".moc"); (app / "output/cũ.csv").write_text("a"); time.sleep(0.02)
+    old = lambda c: agent.split_new(sh(agent.watched(c, str(app), str(snap), str(mark))).stdout, agent.OLD)[1]
+    assert old(f"echo x > {app}/output/a.json; exit 1") == [f"{app}/output/cũ.csv"] and old("true") == []
+    (app / "output/cũ.csv").unlink()
+    class Broken(Env):
+        async def exec(self, command, **kw):
+            self.cmds.append(command); bad = "hong.py" in command; ask = agent.MARK + ".1" in command and "watched" not in command and "timeout -k" not in command
+            return ExecResult(stdout=("Traceback (most recent call last)\n" if bad else "ra\n") + (f"{agent.OLD}/app/output/a.csv\n" if bad or ask else ""), stderr="", return_code=int(bad))
+    for cmd, want in (("python3 /tmp/hong.py", [True, True, False]), ("ls", [False, False, False])):
+        _, _, seen, traj = await play([reply(None, ("run_shell", {"command": cmd})), reply(None, fin), reply(None, fin)], env=Broken())
+        out = [r["content"] for s in traj["steps"][2:] for r in s["observation"]["results"]]
+        assert ["/app/output/a.csv" in o for o in out] == want and agent.OLD not in "".join(out), (cmd, out)
+    print("ok báo file kết quả cũ khi script hỏng")
 
     # file JSON kết quả có giá trị rỗng: báo ngay sau lệnh, mỗi file một lần, nhắc lại lúc tự kiểm; đề cho phép để trống thì không báo
     for f in (app / "output").iterdir(): f.unlink()
