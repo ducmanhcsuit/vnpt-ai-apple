@@ -1,5 +1,6 @@
 """Giữ hội thoại dưới giới hạn ngữ cảnh: lược ảnh và kết quả công cụ cũ, không phá cặp tool_call và tool."""
 import json
+import re
 
 from .prompts import ELIDED, NOTED, WORKED
 
@@ -18,7 +19,8 @@ def keep_reading(messages, content, reasoning, head=1000, tail=1500):
     phần này không được gửi lại, nên khi ảnh bị lược thì điều đã đọc mất theo. Lượt ngay sau view_image mà không tự ghi gì
     thì giữ phần suy luận làm ghi chú; suy luận dài giữ đoạn đầu và đoạn kết luận. Bước màn hình đã có note riêng.
 
-    Lượt khác mà suy luận dài (từ tail ký tự) thường là đang tính toán: giữ đoạn kết luận. Không giữ thì lượt sau tính lại từ đầu,
+    Lượt khác mà suy luận dài (từ tail ký tự) thường là đang tính toán: giữ các dòng có con số, tối đa 2.500 ký tự cuối,
+    vì đoạn cuối cùng hay chỉ bàn kế hoạch và thời gian còn lại. Không giữ thì lượt sau tính lại từ đầu,
     vừa mất 15-40 giây vừa dễ sót dòng: có lượt chạy tính đúng ba lần liền rồi lần thứ tư, lúc ghi, lại ra số khác."""
     content, reasoning = content or "", (reasoning or "").strip()
     last = next((m for m in reversed(messages) if m["role"] == "assistant"), {})
@@ -26,7 +28,8 @@ def keep_reading(messages, content, reasoning, head=1000, tail=1500):
     if not reasoning or len(content.strip()) >= 40 or not viewed and len(reasoning) < tail:
         return content
     if not viewed:
-        return (content + "\n" + WORKED + reasoning[-tail:]).strip()
+        sums = "\n".join(x for x in reasoning.splitlines() if re.search(r"\d", x))
+        return (content + "\n" + WORKED + (sums or reasoning[-tail:])[-2500:]).strip()
     if len(reasoning) > head + tail:
         reasoning = reasoning[:head] + " ...[lược]... " + reasoning[-tail:]
     return (content + "\n" + NOTED + reasoning).strip()

@@ -403,8 +403,10 @@ async def main():
     _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ls"}), think=tính), reply("Đã ghi rõ: MA-1 còn 25, tổng 66 triệu, tạo đơn ngay", ("run_shell", {"command": "ls"}), think=tính),
                                 reply(None, ("run_shell", {"command": "ls"}), think="nghĩ ngắn"), reply(None, fin), reply(None, fin)])
     nói = [m["content"] for m in seen[-1]["messages"] if m["role"] == "assistant"]
-    assert nói[0].endswith("13 + 12 = 25") and nói[0].startswith("[Đã tính") and len(nói[0]) < 1700, nói[0][:200]
+    assert nói[0].endswith("13 + 12 = 25") and nói[0].startswith("[Đã tính") and len(nói[0]) < 2700, nói[0][:200]
     assert nói[1] == "Đã ghi rõ: MA-1 còn 25, tổng 66 triệu, tạo đơn ngay" and nói[2] == "", nói
+    dài = history.keep_reading([], "", "MA-1: 14 - 1 + 12 = 25\n" + "Sắp hết giờ, phải làm nhanh, chọn cách nào đây.\n" * 60)
+    assert dài.endswith("MA-1: 14 - 1 + 12 = 25"), dài
     print("ok giữ kết quả đã tính")
 
     # chép ảnh độc lập: bản chép đi kèm ảnh, không lộ điều model chính đã đọc, tính vào token; hỏng, hết chữ hoặc bị tắt thì như không có
