@@ -1,0 +1,61 @@
+{
+ "json": {
+  "answer.json": {
+   "da_duyet": [
+    "NP-801"
+   ],
+   "tu_choi": {
+    "NP-802": "HET_PHEP",
+    "NP-803": "THIEU_GIAY",
+    "NP-804": "BAO_TRE"
+   }
+  }
+ },
+ "db": [
+  {
+   "bang": "leave_requests",
+   "op": "update",
+   "dong": {
+    "id": "NP-801",
+    "status": "Đã duyệt"
+   }
+  },
+  {
+   "bang": "leave_balances",
+   "op": "update",
+   "dong": {
+    "employee_id": "NV-500",
+    "used": 11
+   }
+  },
+  {
+   "bang": "leave_requests",
+   "op": "update",
+   "dong": {
+    "id": "NP-802",
+    "status": "Từ chối",
+    "reason_code": "HET_PHEP"
+   }
+  },
+  {
+   "bang": "leave_requests",
+   "op": "update",
+   "dong": {
+    "id": "NP-803",
+    "status": "Từ chối",
+    "reason_code": "THIEU_GIAY"
+   }
+  },
+  {
+   "bang": "leave_requests",
+   "op": "update",
+   "dong": {
+    "id": "NP-804",
+    "status": "Từ chối",
+    "reason_code": "BAO_TRE"
+   }
+  }
+ ],
+ "nguyen_ven": [],
+ "co_db": true
+}

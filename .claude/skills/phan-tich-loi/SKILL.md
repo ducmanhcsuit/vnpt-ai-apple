@@ -5,7 +5,7 @@ description: Phân tích các task fail của một run – gán mã lỗi E1–
 
 # Phân tích lỗi
 
-Bảng mã lỗi E1–E9 nằm ở mục 2.1 của [docs/ke-hoach-thi-dau.md](../../../docs/ke-hoach-thi-dau.md). Chỉ phân tích task thuộc `dev`, `tu-viet`, `bien-the`; task `holdout` bỏ qua.
+Bảng mã lỗi E1–E9 nằm ở mục 2.1 của [docs/ke-hoach-thi-dau.md](../../../docs/ke-hoach-thi-dau.md). Phân tích được mọi tập (`dev`, `tu-viet`, `bien-the`); task public không có bộ chấm thì so kết quả giữa các run và đối chiếu với tài liệu gốc của đề.
 
 ## Các bước
 

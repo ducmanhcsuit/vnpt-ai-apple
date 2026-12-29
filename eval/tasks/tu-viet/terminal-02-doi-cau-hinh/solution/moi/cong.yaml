@@ -1,0 +1,17 @@
+# Cổng vào
+tuyen:
+  - ten: dat-lich
+    dich: http://dat-lich:8080
+    gioi_han: 120   # yêu cầu mỗi phút
+    thoi_gian_cho: 10s
+  - ten: ket-qua
+    dich: http://ket-qua:8080
+    gioi_han: 180
+    thoi_gian_cho: 20s
+  - ten: thanh-toan
+    dich: http://thanh-toan:8080
+    gioi_han: 60
+    thoi_gian_cho: 20s
+bao_mat:
+  chi_https: true
+  tuoi_hsts: 15552000

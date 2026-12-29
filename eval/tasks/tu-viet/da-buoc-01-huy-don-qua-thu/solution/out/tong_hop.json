@@ -1,0 +1,18 @@
+{
+ "da_huy": [
+  "DH-6001",
+  "DH-6004",
+  "DH-6007"
+ ],
+ "tu_choi": {
+  "DH-6002": "DANG_GIAO",
+  "DH-6005": "SAI_EMAIL",
+  "DH-6009": "DA_GIAO"
+ },
+ "thu_khong_xu_ly": [
+  "M-705",
+  "M-706",
+  "M-708",
+  "M-710"
+ ]
+}

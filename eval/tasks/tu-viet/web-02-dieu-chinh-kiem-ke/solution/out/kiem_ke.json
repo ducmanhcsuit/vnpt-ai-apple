@@ -1,0 +1,32 @@
+{
+ "dieu_chinh": [
+  {
+   "ma_hang": "XM-40",
+   "so_luong": -4
+  },
+  {
+   "ma_hang": "SAT-10",
+   "so_luong": 6
+  },
+  {
+   "ma_hang": "DINH-5",
+   "so_luong": -2
+  },
+  {
+   "ma_hang": "KEO-AB",
+   "so_luong": -3
+  },
+  {
+   "ma_hang": "BOT-TRET",
+   "so_luong": -30
+  },
+  {
+   "ma_hang": "LUOI-B40",
+   "so_luong": 1
+  }
+ ],
+ "kiem_lai": [
+  "SON-T5",
+  "GACH-MEN"
+ ]
+}

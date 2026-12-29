@@ -1,0 +1,60 @@
+{
+ "json": {
+  "ket_qua.json": {
+   "da_luu": 34,
+   "ho_so_mat": 4,
+   "ban_trung_da_xoa": 5,
+   "giu_nguyen": 6
+  }
+ },
+ "cay": {
+  "/app/luu_tru": {
+   "2025/hop_dong/HD-100.txt": "6ca1a3ae96e8e07acc9283ee3c5e001bb7f60e7ea5053874770e09d466f82fd8",
+   "2026/hop_dong/HD-101.txt": "0899ee203a93a0804ac891f356d9769541001029feb962ce0f51b21d2725b780",
+   "2026/hop_dong/HD-102.txt": "ceedbf2f411b3dccf770cb01b28ddfbd5b9f408dc589ed3df537e4fe35b67d9e",
+   "2024/quyet_dinh/QD-104.txt": "c5d177aba6ebf87eb6b76dd5c975cbcb5a6ed5a0573e1411b0b5ad3d2ea52987",
+   "2025/cong_van/CV-105.txt": "d29fa16ca2afa0fd08a99da10eeb237a3990e22197fdce70b553b06dab4ea2bf",
+   "2024/quyet_dinh/QD-107.txt": "3740488039f33cb8128830d83615d1b43522b3c16aa53737d5d62d26f6945bd1",
+   "2025/quyet_dinh/QD-108.txt": "d11c486b2b606034e9f42d32ed8b76b0493bb84633e90bcd53756e482a711563",
+   "2026/bien_ban/BB-109.txt": "f27505e92aaf708f3939fb0c88dd0a20cbe6b2d904e0fa8c5c2279e5e183a058",
+   "2026/bien_ban/BB-110.txt": "2b3995dd4e0bc1130025bc9bc951d477bd5be295795b3664f58e7a3d71391e59",
+   "2025/hop_dong/HD-111.txt": "71efe0a3a17946f37c106e75e4e6f6d198a1292d0e44d64235735d7460c9602b",
+   "2026/cong_van/CV-112.txt": "a19a61cf1e89f9f8c502888b2b3a92132c006622c45ca6a4338848772780ba3d",
+   "2026/bien_ban/BB-113.txt": "da92d93b7e6a15725e6abdb3169793c3016b8d11fa95f31e1505182604d29188",
+   "2026/quyet_dinh/QD-114.txt": "28938f035e86d9d63dfa153f2c3d43131eeda19dd68640043f6a909990969fe3",
+   "2024/bien_ban/BB-115.txt": "7d4696d3963c2369cabd1df8d143854cdfa38d497dc01e474297a3a881887125",
+   "2026/hop_dong/HD-117.txt": "a2b505b25633c35dc3a94e6e997f3747606cf00d2566802961ab0026e74728f0",
+   "2026/quyet_dinh/QD-118.txt": "5024cecaaa182618b7be33b763265fc85cba7b9d2b10ee1c140ccb9a11b836df",
+   "2025/cong_van/CV-119.txt": "57165688b0b9a0806a1ce51a5faa7b2d175e4851ed9c9e02ef21f31266a67009",
+   "2025/bien_ban/BB-120.txt": "c8b476295b4c3348122f8653884d484e5b2d4e19d9b037cc99d4f2c7425090fc",
+   "2024/quyet_dinh/QD-121.txt": "242554dddaee9a10b6bc1e05bd3dab94b0970bb44e1080f3ca63a10be3522449",
+   "MAT/QD-122.txt": "c448df430b41a7d142c9e7b5281c0537a4a2da6516965b507ffdc25258f0a426",
+   "MAT/CV-123.txt": "e0adff695027f8f03ba6e3807cce4738a82b552ad453edd3158bfea5200c4457",
+   "2024/quyet_dinh/QD-124.txt": "e58d1dec7b16b14e6ac1fae7067df36bb43caa828150217bef85404e526c4243",
+   "MAT/QD-125.txt": "64ca156cab8bb2818cc1cf92fc026555a52706721e7b8b9d48e0b31d9b6938c7",
+   "2026/cong_van/CV-126.txt": "58b5b3c8e392924793c30bf8567c35eb1df55899d3f05adc222bdf22de231daa",
+   "2025/cong_van/CV-127.txt": "73a087ccdd95362c36725bcd6f9b421082c7568b0878d758361395c84ec25220",
+   "2024/hop_dong/HD-128.txt": "45e2ec92f68e432353f7c6d64fad391f38225a6997f3809f064542f489d35ccb",
+   "MAT/CV-129.txt": "94e5ed7fa81eee58f24af94590e534158ab1d51886cfe153452254fcec296e71",
+   "2024/cong_van/CV-130.txt": "f841928be67e3dc2a92c420f7d1289dbf691796e665fcbe9e8a786f94a65a63b",
+   "2026/cong_van/CV-132.txt": "2c9c432a1394cb241c8f21335d918381891a8bc56a7cc25635e9b29a72185ceb",
+   "2025/cong_van/CV-133.txt": "cbed97029774d77dfd2f9561c421884b95766546071476ad3dfe353360d83668",
+   "2024/hop_dong/HD-134.txt": "4cf3de7f00f98b52eadd01caa9affecb4ab613ae47790d46c3d8f89228f2d9e1",
+   "2026/bien_ban/BB-135.txt": "6b0929f78fd43b82d5b99c3e94f59af9f79cffb8469eb6926c408c58d1bc1017",
+   "2026/quyet_dinh/QD-136.txt": "2d07256d330b35897bdfb712b57e6cde3333e8f634d14a7cd683f411c1a03b88",
+   "2024/quyet_dinh/QD-137.txt": "7009d1a4227b8b3b8c61a0a0572412d1a4b6377242f15237fa7b4b0117276410"
+  },
+  "/app/kho_tep": {
+   "USB 2/ghi chú cá nhân.txt": "3843a75c197abc939669f4f303f9c37f3699041cffcb9bdfdf812ce8f0392b54",
+   "máy chị Lan/ảnh.tmp": "613306d0912cda4c64f06418e3ffa91ef73ea6e19bc2527211a551b6fa23790f",
+   "máy chị Lan/tải về/scan 04.txt": "6bf1905dee588956838779d606002356833636d8452af77a0cd55585e0d5ef3f",
+   "máy chị Lan/tải về/Đề nghị cấp điện 07.txt": "b1cf719dd642fdba03c6136ab79dc0f0863a22c3ce2daff9f00d46aa48d39ca7",
+   "Phòng Hành chính/cũ/scan 17 (bản cuối).txt": "aa2d84e8833b0114c538626571cb9700a02d98dae11c9f287d91f12ab2f9176d",
+   "máy chị Lan/Bảo trì thang máy 32 (bản cuối).txt": "b8f65ec572cf33c57e7f2fb3d637c552d553bca51f99fa706f9c88b5733c61b8"
+  }
+ },
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": false
+}

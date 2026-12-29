@@ -5,8 +5,8 @@ Xây một **harness** (agent tổng quát) giải task tiếng Việt trong mô
 ## Luật cứng
 
 1. **Sửa tổng quát**: mọi thay đổi phát biểu được thành một quy tắc chung ("Khi <tình huống>, harness sẽ <hành vi>") mà không nhắc tên, đường dẫn hay dữ liệu của task cụ thể nào. Code chỉ đọc đề và môi trường; grader là vùng cấm.
-2. **Hold-out chỉ xem điểm**: phân tích lỗi và đọc trajectory trên tập `dev`, `tu-viet`, `bien-the`. Với `holdout` chỉ đọc con số tổng.
-3. **Đo trước khi tin**: thay đổi được giữ lại khi eval cho thấy `dev` tăng và `holdout` không giảm. Mọi lần eval ghi vào [docs/bang-diem.md](docs/bang-diem.md).
+2. **Không sửa để lấy điểm public**: được đọc và phân tích lỗi trên mọi tập, nhưng lỗi ở task public chỉ dùng để tìm ra quy tắc chung. Thay đổi phải có lợi trên `tu-viet` và `bien-the`, là các task không trùng dữ liệu với bộ public.
+3. **Đo trước khi tin**: thay đổi được giữ lại khi eval cho thấy nhóm lỗi cần sửa giảm và tổng điểm `tu-viet` + `bien-the` không giảm. Mọi lần eval ghi vào [docs/bang-diem.md](docs/bang-diem.md).
 4. **Image nộp chỉ gọi 3 model VNPT qua gateway BTC**; khoá/endpoint lấy từ biến môi trường. Khi dev được dùng model khác qua config của `ModelClient`.
 5. **Nộp bài là việc của người**: Claude chuẩn bị và kiểm tra, người dùng bấm nộp (5 lượt/ngày vòng 1, 3 lượt Private Test).
 6. **Kết quả nằm trong môi trường**: task chỉ tính là xong khi file/trạng thái thật đạt yêu cầu.
@@ -30,7 +30,7 @@ Gốc repo cũng là gốc kit BTC (bản `public-100`): mọi lệnh `track2` c
 
 ## Thuật ngữ
 
-- **Tập task**: `dev` = 70 task public dùng để sửa; `holdout` = 30 task public giữ kín (danh sách trong `eval/split.json`); `tu-viet` = task đội tự viết; `bien-the` = biến thể của task public để kiểm tra tổng quát hoá.
+- **Tập task**: `dev` = cả 100 task public (danh sách trong `eval/split.json`; các bảng điểm trước 29/12/2026 còn chia 70 `dev` / 30 `holdout`, tập `holdout` đã bỏ theo QD-023); `tu-viet` = 20 task tổng hợp đội tự viết, có bộ chấm, sinh bằng `eval/gen_tong_hop.py`, dùng để đo tổng quát hoá; `bien-the` = biến thể của task public để kiểm tra tổng quát hoá.
 - **Run**: một lần chạy eval, run ID `<YYYYMMDD-HHMM>-<tap>-<ghi-chu>`. Kết quả thô ở `jobs/<run-id>/`, mỗi lượt có `result.json`, `agent/trajectory.json`, `verifier/`. Ghi chú của đội ở `eval/runs/<run-id>/`: `summary.md`, và `phan-tich.md` nếu đã phân tích. Không ghi gì vào `jobs/`, vì thể lệ cấm sửa thư mục job sau khi chạy.
 - **3/3**: task đúng cả 3 lần chạy lặp — thước đo Stability.
 - **Mã lỗi**: E1–E9 theo bảng trong kế hoạch; mã mới thì thêm vào bảng đó trước khi dùng.

@@ -1,0 +1,35 @@
+PHIẾU THAY ĐỔI CẤU HÌNH - ĐỢT 12/2026
+(Chỉ thực hiện mục có dòng "Duyệt: Có". Mục sau thay thế mục trước nếu cùng một thông số.)
+
+TD-01. Tăng thời gian chờ của máy chủ ứng dụng lên 25 giây.
+Duyệt: Có
+
+TD-02. Tăng số kết nối tối đa tới cơ sở dữ liệu lên 100.
+Duyệt: Không (vượt mức cho phép ghi trong tệp cấu hình)
+
+TD-03. Tăng số kết nối tối đa tới cơ sở dữ liệu lên 70.
+Duyệt: Có
+
+TD-04. Giữ nhật ký 8 tuần.
+Duyệt: Có
+
+TD-05. Tuyến kết quả: nâng giới hạn lên 3 yêu cầu mỗi giây.
+Duyệt: Có
+
+TD-06. Thời hạn phiên đăng nhập còn 15 phút.
+Duyệt: Có
+
+TD-07. Bật chỉ nhận HTTPS, tuổi HSTS 180 ngày (tệp cấu hình ghi bằng giây).
+Duyệt: Có
+
+TD-08. Dời giờ gửi thư nhắc sang 6 giờ 45 sáng.
+Duyệt: Có
+
+TD-09. Tuyến thanh toán: thời gian chờ 45 giây.
+Duyệt: Chờ ý kiến
+
+TD-10. Thời hạn phiên đăng nhập là 1 giờ rưỡi, thay cho mục TD-06.
+Duyệt: Có
+
+TD-11. Chuyển máy nhận nhật ký sang log-02.noi-bo, giữ nguyên cổng.
+Duyệt: Có

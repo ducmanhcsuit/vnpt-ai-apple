@@ -22,7 +22,7 @@ Người: dùng mã vai A–E theo mục 3 của [kế hoạch](ke-hoach-thi-dau
 |---|---|---|
 | Điền [luat-choi-ky-thuat.md](luat-choi-ky-thuat.md) sau khai mạc | E | 22/12 |
 | Khảo sát 3 model bằng bộ probe cố định | A | 22/12 |
-| Chia 100 task public thành `dev`/`holdout`, ghi `split.json` | D | 22/12 |
+| Ghép nhánh `harness-0.3.15` (máy Linux) vào `harness-0.3.16` | A | Chờ file bundle; các bước ở [tien-do.md](tien-do.md) |
 
 ## Xong gần đây
 
