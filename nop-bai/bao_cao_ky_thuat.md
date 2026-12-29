@@ -14,8 +14,8 @@ Harness là một agent tổng quát, dùng chung một vòng lặp và một b�
 
 1. **Chuẩn bị.** Đưa vào môi trường task một file trợ giúp và bốn thư viện Python (đọc Excel, ảnh, web), cài từ gói mang theo nên không cần mạng.
 2. **Vòng lặp.** Mỗi bước, model nhận đề, hội thoại đã lược và chọn công cụ. Harness chạy công cụ trong môi trường task rồi trả kết quả về.
-3. **Tự kiểm tra.** Lần gọi `finish` đầu tiên không kết thúc ngay: harness đưa lại đề và yêu cầu so kết quả đã lưu với từng yêu cầu.
-4. **Kiểm soát thời gian.** Harness nhắc khi đã dùng nửa thời gian và khi còn khoảng 110 giây, để agent ghi kết quả trước khi hết giờ. Gateway hỏng giữa chừng thì phần đã làm vẫn được giữ.
+3. **Tự kiểm tra.** Lần gọi `finish` đầu tiên không kết thúc ngay: harness đưa lại đề và yêu cầu so kết quả đã lưu với từng yêu cầu. Harness cũng tự đối chiếu file kết quả với mẫu trong đề (thiếu file, thiếu khóa, sai kiểu).
+4. **Kiểm soát thời gian.** Harness nhắc khi đã dùng nửa thời gian và khi còn khoảng 110 giây, để agent làm xong thao tác bắt buộc và ghi kết quả trước khi hết giờ. Gateway hỏng giữa chừng thì phần đã làm vẫn được giữ.
 
 ### Công cụ
 
@@ -29,14 +29,14 @@ Harness là một agent tổng quát, dùng chung một vòng lặp và một b�
 ### Cách dùng các mô hình
 
 - **V Pro** là model chính cho mọi bước, vì định vị nút trên ảnh màn hình chính xác hơn trong thử nghiệm của đội.
-- **V Swift** và **V Flash** là dự phòng: gọi lỗi hai lần liên tiếp thì chuyển sang model kế tiếp.
+- **V Swift** và **V Flash** là dự phòng: gọi lỗi hai lần liên tiếp thì chuyển sang model kế tiếp. Riêng task màn hình là bốn lần, vì model dự phòng bấm kém chính xác hơn.
 - Câu trả lời được đọc theo stream. Im lặng quá 12 giây thì gửi thêm một request dự phòng, giữ request cũ và dùng cái trả lời trước; câu trả lời dài vẫn đang chạy thì được chờ.
 - Gặp mã 429 thì harness tự giảm nhịp gọi rồi nới dần.
 
 ### Làm việc với môi trường
 
 - **Dòng lệnh và file.** Kết quả lệnh dài được cắt bớt, phần hội thoại cũ được rút gọn để giảm token. Harness báo ngay khi có file tạo nhầm chỗ hoặc file kết quả có giá trị rỗng.
-- **Web app.** Khi một lần gửi biểu mẫu có kết quả không rõ ràng, harness nhắc xem trạng thái thật trước khi gửi lại, để không ghi trùng.
+- **Web app.** Khi một lần gửi biểu mẫu có kết quả không rõ ràng, harness nhắc xem trạng thái thật trước khi gửi lại, để không ghi trùng. Khi script Python gửi lại đúng nội dung đã ghi thành công, harness trả lại kết quả cũ thay vì ghi lần hai. Nội dung tiếng Việt viết thiếu dấu bị dừng trước khi gửi.
 - **Màn hình.** Task màn hình chỉ được thao tác qua ảnh chụp, chuột và bàn phím. Harness chặn lệnh gọi thẳng máy chủ màn hình và những địa chỉ đề không nêu.
 
 ## 3. Thành phần bên ngoài
@@ -56,7 +56,7 @@ Bảy gói phụ thuộc của bốn thư viện cuối nằm cùng thư mục `
 
 ## 4. Kết quả vòng 1
 
-Điểm vòng public: **[ĐIỀN điểm cuối]**. Tới 24/12/2026 điểm cao nhất là 88,2.
+Điểm vòng public: **[ĐIỀN điểm cuối]**. Tới 28/12/2026 điểm cao nhất là 89,6.
 
 ## 5. Cam kết
 

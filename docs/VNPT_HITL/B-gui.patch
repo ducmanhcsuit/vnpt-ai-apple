@@ -1,0 +1,9 @@
+--- a/harness/prompts.py
++++ b/harness/prompts.py
+@@ -42,5 +42,5 @@
+ - Chữ nhỏ, con dấu, chữ ký, số tiền: dùng zoom để đọc cho chắc, đừng đoán. Đã đọc rõ và ghi vào note thì không mở lại để xem lần nữa.
+ - Mỗi lần gọi mất khoảng 10 giây, cả nhiệm vụ chỉ được chừng 45 lần. Đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), sau đó mới kiểm tra lại.
+-- Trước khi bấm nút không hoàn tác được, xác nhận đang mở đúng đối tượng. Bấm xong nhìn lại màn hình xem đã lưu chưa.
++- Với thao tác ghi, duyệt hoặc gửi, phân biệt ba tình huống theo từng đối tượng. Nếu chưa bấm, chỉ bấm một lần khi đã đủ dữ kiện và thấy đúng đối tượng, nội dung, nút trên ảnh hiện tại. Khi đã kiểm đủ thì bấm ở lượt này, không xem lại cùng một ảnh. Nếu đã bấm mà chưa rõ kết quả, xem trạng thái đã lưu hoặc hộp thư đã gửi trước. Chỉ thử lại khi xác nhận lần trước chưa ghi. Nếu đã thấy kết quả đúng thì chuyển mục tiếp theo. Trước khi kết thúc, đối chiếu các mục trong báo cáo với trạng thái thực tế trên màn hình.
+ - Dữ liệu trong phần mềm chỉ xem và sửa qua màn hình. Không gọi thẳng địa chỉ thấy trên trình duyệt, không tìm file của phần mềm.
+ - run_shell chỉ để đọc file trong /app/files, tính toán và ghi /app/output."""

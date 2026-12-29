@@ -16,9 +16,8 @@ INFRA = (openai.RateLimitError, openai.InternalServerError, openai.APIConnection
 # thì gửi thêm một request dự phòng mà chưa bỏ request cũ, cái nào có mẩu đầu trước thì dùng; lặng thêm SILENCE giây nữa mới coi là treo.
 SILENCE = 12.0
 CALL_TIMEOUTS = (45, 60, 60)        # giới hạn cả câu trả lời, phòng khi model suy luận lan man
-# Một model bị 429 chừng này lần liền trong một lần gọi thì dùng model kế tiếp. Ở ba batch b0004-b0006, 429 tới ba lần rồi vẫn được nhận là
-# chuyện thường (chờ khoảng 50 giây), chỉ 13 trong 5.214 lần gọi bị từ chối bốn lần trở lên.
-REFUSED = 4
+# Gateway chia hạn mức token theo từng model (mục 3.8 tài liệu API v1.2), nên một model có thể bị từ chối mãi trong khi model khác còn chạy.
+DENIED, DENIED_FOR, REST = 3, 40.0, 120.0     # bị 429 từng này lần liên tiếp, kéo dài từng này giây, thì cho model đó nghỉ REST giây
 
 
 class ContextTooLong(Exception):
@@ -28,35 +27,20 @@ class ContextTooLong(Exception):
 class Pace:
     """Điều nhịp cho mọi task trong cùng tiến trình.
 
-    Số request tính chung cả ba model, còn token vòng 1 chia theo model và có cả hạn mức ngày (mục 3.8 tài liệu API v1.2). Vì vậy gặp
-    429 thì chờ trước; riêng một model bị từ chối mãi thì tạm đóng nó (shut) và dùng model khác. Hạn mức vòng 2 khác vòng 1
-    và header không cho biết còn bao nhiêu, nên lớp này tự học: chưa gặp 429 thì chạy
-    tự do, gặp rồi thì giữ bằng số request vừa được nhận trong 60 giây, sau đó nới dần.
+    Số request mỗi phút tính theo key, gộp cả ba model, nên gặp 429 lẻ tẻ thì chờ chứ không đổi model. Hạn mức của key ở
+    vòng sau khác vòng này, nên lớp này tự học: chưa gặp 429 thì chạy tự do, gặp rồi thì giữ bằng số request vừa được nhận
+    trong 60 giây, sau đó nới dần. Một model bị từ chối kéo dài thì LLM.call đổi model (xem DENIED).
 
     Hạn mức thực lúc cao lúc thấp mà một lần 429 chỉ mất vài giây: ở batch b0003, 90% thời gian chờ là do nhịp tự đặt đã
     tụt xuống 4-5 rồi nới lại quá chậm. Vì vậy mỗi đợt nghẽn chỉ hạ một lần, sau đó nới một nấc mỗi RELAX giây.
     Bị từ chối liên tiếp mà không request nào lọt thì nghỉ dài gấp đôi mỗi lần, phòng khi gateway tính cả request bị từ chối."""
     WINDOW, FLOOR, RELAX, EPISODE, PAUSE = 60.0, 4, 45.0, 30.0, 6.0
-    SHUT, SHUT_MAX = 120.0, 600.0       # đóng một model bao lâu; mỗi lần thử lại vẫn bị từ chối thì gấp đôi
 
     def __init__(self, clock=time.monotonic, sleep=asyncio.sleep):
         self.clock, self.sleep = clock, sleep
         self.sent = collections.deque()     # thời điểm gửi các request được nhận hoặc đang chờ trả lời
         self.limit, self.hold, self.changed, self.turn = None, 0.0, 0.0, None
         self.cut, self.refused, self.streak = float("-inf"), float("-inf"), 0      # lần hạ nhịp và lần 429 gần nhất, số 429 liên tiếp
-        self.closed = {}        # model đang đóng: (mở lại lúc nào, lần này đóng bao lâu)
-
-    def usable(self, order):
-        """Các model không bị đóng; đóng hết thì trả về cả danh sách, chờ như bình thường."""
-        return [m for m in order if m not in self.closed or self.clock() >= self.closed[m][0]] or order
-
-    def shut(self, short):
-        """Đóng một model và bỏ phần nghỉ mà nó gây ra, để model khác chạy ngay."""
-        now = self.clock()
-        if short not in self.closed or now >= self.closed[short][0]:       # nhiều task cùng báo một đợt thì chỉ tính một lần
-            span = min(self.SHUT_MAX, 2 * self.closed[short][1]) if short in self.closed else self.SHUT
-            self.closed[short] = (now + span, span)
-        self.hold = min(self.hold, now)
 
     def delay(self):
         """Số giây còn phải chờ trước khi được gửi."""
@@ -97,6 +81,10 @@ class Pace:
         pause = max(min(15.0, max(2.0, oldest)), min(self.WINDOW, self.PAUSE * 2 ** min(self.streak - 1, 4)))
         self.hold = max(self.hold, now + pause * random.uniform(1.0, 1.2))
 
+    def release(self):
+        """Thôi tạm dừng để thử ngay một model khác. Nhịp request mỗi phút vẫn giữ."""
+        self.hold, self.streak = self.clock(), 0
+
 
 PACE = Pace()       # dùng chung: Harbor chạy các task song song trong một tiến trình
 
@@ -109,6 +97,7 @@ class LLM:
         self.stats = {}         # của lần gọi gần nhất: giây chờ nhịp, giây trả lời, số lần treo, số lần quá dài, số 429
         self.answered = False   # task này đã nhận được câu trả lời nào chưa
         self.backups = 0        # lần gọi gần nhất có phải gửi request dự phòng không
+        self.denied, self.resting = {}, {}      # model: (số 429 liên tiếp, lúc bắt đầu); model: nghỉ tới lúc nào
         self.first = None       # số giây tới mẩu trả lời đầu tiên của lần gọi gần nhất
 
     @staticmethod
@@ -192,11 +181,20 @@ class LLM:
         msg = NS(content="".join(content) or None, reasoning_content="".join(thought) or None, tool_calls=[calls[i] for i in sorted(calls)] or None)
         return NS(id=rid, usage=usage, choices=[NS(finish_reason=finish, message=msg)])
 
-    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2):
-        """order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model. Hết giờ thì ném lỗi gateway cuối cùng."""
+    def denial(self, short, order):
+        """Ghi một lần 429. Trả về True nếu model này bị từ chối kéo dài mà còn model khác để thử: cho nó nghỉ, hết hạn nghỉ thì thử lại một lần."""
+        now = self.pace.clock()
+        count, since = self.denied.get(short, (0, now))
+        self.denied[short] = count + 1, since
+        if count + 1 < DENIED or now - since < DENIED_FOR or not [m for m in order if m != short and self.resting.get(m, 0) <= now]:
+            return False
+        self.resting[short] = now + REST
+        return True
+
+    async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2, render=None):
+        """render(short, messages, tools): bản hội thoại và công cụ dành riêng cho model đó. order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model, riêng câu trả lời bị cắt vì quá dài thì hai lần là đổi. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
-        fails, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0.0, None
-        refused = collections.Counter()
+        fails, strikes, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0, 0.0, None
         while True:
             asked = time.monotonic()
             stamp = await self.pace.slot(deadline - 4)
@@ -208,42 +206,43 @@ class LLM:
                     raise asyncio.TimeoutError("hết thời gian")
                 raise last
             # đủ stick lần lỗi liên tiếp (không tính 429) thì đổi model
-            usable = self.pace.usable(order)
-            short = usable[(fails // stick) % len(usable)]
+            ready = [m for m in order if self.resting.get(m, 0) <= self.pace.clock()] or order
+            short = ready[(strikes // stick) % len(ready)]
+            msgs, kit = render(short, messages, tools) if render else (messages, tools)
             try:
                 r = await self.ask(min(CALL_TIMEOUTS[min(fails, 2)], left),
-                    model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
+                    model=self.models[short], messages=msgs, tools=kit, tool_choice=tool_choice,
                     max_tokens=max_tokens, temperature=0.6 if think else 0.3, **self.options(short, think))
                 self.answered = True
-                self.pace.closed.pop(short, None)
+                self.denied.pop(short, None)
                 self.stats = {"latency_s": round(time.monotonic() - sent, 1), "pace_wait_s": round(waited, 1), "first_s": self.first, "timeouts": hung, "too_long": long, "backups": spares + self.backups, "rate_limited": limited}
                 return short, r
             except openai.RateLimitError as e:
                 last, limited = e, limited + 1
                 self.pace.rejected(stamp)
-                refused[short] += 1
-                # vừa mở lại mà vẫn bị từ chối thì đóng tiếp ngay; model nào cũng bị đóng thì chờ như cũ
-                if (refused[short] >= REFUSED or short in self.pace.closed) and set(self.pace.usable(order)) - set(self.pace.closed) - {short}:
-                    self.pace.shut(short)
-                    self.log(f"[llm] {short}: bị từ chối liên tục, tạm dùng model khác {self.pace.closed[short][1]:.0f}s")
+                if self.denial(short, order):
+                    self.pace.release()
+                    self.log(f"[llm] {short}: bị từ chối kéo dài, tạm chuyển sang model khác")
+                    continue
                 self.log(f"[llm] {short}: 429 (lần {limited}), nhịp còn {self.pace.limit} request/phút, chờ {self.pace.delay():.0f}s")
                 continue
             except openai.BadRequestError as e:
                 text = str(e).lower()
                 if any(s in text for s in ("context", "maximum", "too long", "length", "token")):
                     raise ContextTooLong(str(e)[:300])
-                last, wait = e, 1.0
+                last, wait, step = e, 1.0, 1
                 if fails >= 3:
                     raise
             except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError):
                 raise
             except (openai.APIError, ValueError) as e:
-                last, wait = e, min(8.0, 1.0 * 1.6 ** fails)
+                last, wait, step = e, min(8.0, 1.0 * 1.6 ** fails), 1
                 if isinstance(e, openai.APITimeoutError):       # đang trả lời mà bị cắt vì quá dài thì không phải treo
                     slow = time.monotonic() - sent >= min(CALL_TIMEOUTS[min(fails, 2)], left) - 0.5
                     hung, long = hung + (not slow), long + slow
                     fails += self.backups       # cả hai request cùng lặng thì tính là hai lần lỗi
+                    step = max(1 + self.backups, stick // 2 if slow else 0)      # câu bị cắt tốn 45-60 giây nên hai lần là đổi model
             spares += self.backups
-            fails += 1
+            fails, strikes = fails + 1, strikes + step
             self.log(f"[llm] {short}: {type(last).__name__}: {str(last)[:160]} (lần {fails})")
             await asyncio.sleep(min(wait * random.uniform(0.7, 1.3), max(0.0, deadline - time.monotonic() - 4)))

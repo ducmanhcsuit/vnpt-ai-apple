@@ -7,7 +7,7 @@ import httpx, openai
 from harbor.environments.base import ExecResult
 from harbor.models.agent.context import AgentContext
 from harbor.models.trajectories.trajectory import Trajectory
-from harness import agent, gui_helper, history, llm
+from harness import agent, coords, gui_helper, history, llm, prompts
 
 SLEEP = asyncio.sleep
 os.environ["VNPTAI_MODELS"] = "x/v-swift,x/v-flash,x/v-pro"
@@ -233,26 +233,52 @@ async def main():
     assert {s["model"] for s in seen} == {"x/v-pro"}, ("task GUI: lỗi ba lần vẫn gọi lại V Pro", [s["model"] for s in seen])
     _, _, seen, _ = await play([e] * 4 + [reply(None, fin)] * 2, man)
     assert [s["model"] for s in seen] == ["x/v-pro"] * 4 + ["x/v-swift", "x/v-pro"], ("task GUI: V Pro hỏng hẳn thì vẫn có dự phòng", [s["model"] for s in seen])
+    # câu trả lời bị cắt vì quá dài: hai lần là đổi model, cả ở task GUI (hạn 0,3 giây thì mọi lần hết giờ đều tính là quá dài)
+    limits, llm.CALL_TIMEOUTS = llm.CALL_TIMEOUTS, (0.3,) * 3
+    try: _, _, seen, _ = await play([openai.APITimeoutError(request=REQ)] * 2 + [reply(None, fin)] * 2, man)
+    finally: llm.CALL_TIMEOUTS = limits
+    assert [s["model"] for s in seen[:3]] == ["x/v-pro"] * 2 + ["x/v-swift"], [s["model"] for s in seen]
     clock = Clock(); e = err(openai.RateLimitError, 429)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)], pace=llm.Pace(clock=clock, sleep=clock.sleep))
     assert {s["model"] for s in seen} == {"x/v-pro"} and clock.t > 4, "429 thì chờ, không đổi model"
-    # Riêng V Pro hết hạn mức (hạn mức vòng 1 chia theo model): bị từ chối bốn lần liền thì dùng model kế tiếp, một lát sau mới thử lại V Pro.
-    class Slow(Env):
-        async def exec(self, command, **kw):
-            if "lau" in command: clock.t += 130
-            return await super().exec(command, **kw)
-    ls, lau = ("run_shell", {"command": "ls"}), ("run_shell", {"command": "lau"})
-    clock = Clock(); shut = lambda: llm.Pace(clock=clock, sleep=clock.sleep)
-    _, _, seen, _ = await play([e] * 4 + [reply(None, ls), reply(None, lau), e, reply(None, lau), reply(None, fin), reply(None, fin)], pace=shut(), env=Slow())
-    assert [s["model"][2:] for s in seen] == ["v-pro"] * 4 + ["v-swift", "v-swift", "v-pro", "v-swift", "v-swift", "v-swift"], ("429 bốn lần liền thì đổi model", [s["model"] for s in seen])
-    assert clock.t < 130 * 2 + 110, ("đổi model thì không chờ tiếp phần nghỉ của model cũ", clock.t)
-    clock = Clock()
-    _, _, seen, _ = await play([e] * 4 + [reply(None, lau), reply(None, ls), reply(None, fin), reply(None, fin)], pace=shut(), env=Slow())
-    assert [s["model"][2:] for s in seen] == ["v-pro"] * 4 + ["v-swift"] + ["v-pro"] * 3, ("V Pro nhận lại thì quay về V Pro", [s["model"] for s in seen])
     _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "a"}), ("run_shell", {"command": "b"})),
                                 err(openai.BadRequestError, 400, "maximum context length"), reply(None, fin), reply(None, fin)])
     for s in seen: paired(s["messages"])
-    print("ok 5xx đổi model, 429 chờ rồi mới đổi model, vượt ngữ cảnh")
+    # tọa độ: hội thoại lưu pixel, model dùng thang 0 đến 1000 thấy bản đã đổi, câu trả lời đổi ngược về pixel
+    size, px = (1280, 720), {"note": "n", "actions": [{"type": "click", "x": 640, "y": 180}, {"type": "drag", "x": 64, "y": 72, "to_x": 1280, "to_y": 720},
+                                                     {"type": "shot", "zoom": [0, 0, 640, 360]}, {"type": "type", "text": "x"}], "zoom": [128, 72, 256, 144]}
+    norm = coords.convert("gui", px, size, False, agent.as_list)
+    assert norm["actions"][0] == {"type": "click", "x": 500, "y": 250} and norm["zoom"] == [100, 100, 200, 200], norm
+    assert coords.convert("gui", norm, size, True, agent.as_list) == px and px["actions"][0]["x"] == 640, "đổi đi đổi lại phải như cũ, không sửa bản gốc"
+    assert coords.convert("gui", {"actions": '[{"type":"click","x":500,"y":250}]'}, size, True, agent.as_list)["actions"] == [{"type": "click", "x": 640, "y": 180}]
+    assert coords.convert("gui", {"actions": [{"type": "click", "x": [500, 250]}]}, size, True, agent.as_list)["actions"][0]["x"] == [640, 180]
+    for same in ({"actions": [{"type": "click", "x": 1100, "y": 200}]}, {"actions": "hỏng"}, {"actions": [{"type": "click", "x": "a", "y": 1}]}, {}):
+        assert coords.convert("gui", same, size, True, agent.as_list) == same, same       # vượt 1000 là pixel; tham số hỏng để công cụ tự báo lỗi
+    assert coords.convert("gui", px, None, True, agent.as_list) is px and coords.convert("run_shell", {"x": 5}, size, True, agent.as_list) == {"x": 5}
+    call = {"role": "assistant", "content": "", "tool_calls": [{"id": "1", "type": "function", "function": {"name": "gui", "arguments": json.dumps(px)}}]}
+    msgs = [{"role": "system", "content": prompts.SYSTEM + prompts.GUI}, {"role": "user", "content": "đề ghi pixel"}, call]
+    shown, kit = coords.render(msgs, [*agent.BASE_TOOLS, agent.GUI_TOOL], size, {}, agent.as_list)
+    assert json.loads(shown[2]["tool_calls"][0]["function"]["arguments"]) == norm and json.loads(call["tool_calls"][0]["function"]["arguments"]) == px
+    assert "pixel" not in json.dumps(kit, ensure_ascii=False).lower() and "pixel" not in shown[0]["content"].lower() and shown[1] is msgs[1]
+    print("ok đổi tọa độ theo model")
+    # hạn mức riêng của một model đã hết: đổi model sau khi bị từ chối kéo dài, hết hạn nghỉ thì thử lại đúng một lần
+    clock, asked, back = Clock(), [], [False]
+    async def create(**kw):
+        asked.append((kw["model"], clock.t))
+        if kw["model"] == "x/v-pro" and not back[0]: raise err(openai.RateLimitError, 429)
+        return Stream(reply("ok"))
+    m = llm.LLM("http://x", "k", {n: "x/" + n for n in ("v-pro", "v-swift", "v-flash")}, lambda s: None,
+                client=NS(chat=NS(completions=NS(create=create))), pace=llm.Pace(clock=clock, sleep=clock.sleep))
+    turn = lambda: m.call(["v-pro", "v-swift", "v-flash"], [], [], time.monotonic() + 1e6)
+    first = (await turn())[0]
+    assert first == "v-swift" and llm.DENIED_FOR <= clock.t < 120, (first, clock.t)
+    n = len(asked)
+    assert (await turn())[0] == "v-swift" and len(asked) == n + 1, "đang nghỉ thì không hỏi lại model bị từ chối"
+    clock.t += llm.REST; n = len(asked)
+    assert (await turn())[0] == "v-swift" and [x for x, _ in asked[n:]] == ["x/v-pro", "x/v-swift"], asked[n:]
+    clock.t += llm.REST; back[0] = True
+    assert (await turn())[0] == "v-pro" and not m.denied, "hết bị từ chối thì về model chính"
+    print("ok 5xx đổi model, 429 giữ model, 429 kéo dài thì đổi, vượt ngữ cảnh")
 
     llm.asyncio = asyncio
 
@@ -395,13 +421,18 @@ async def main():
         assert not agent.out_of_scope(cmd, de), cmd
     # địa chỉ lạ chỉ là chữ trong nội dung file thì cho chạy; lệnh có công cụ hay thư viện kết nối mạng thì mới từ chối
     for cmd in ("sed -i 's#http://127.0.0.1:8090;#http://127.0.0.1:8100;#' portal.conf", "grep -rn 127.0.0.1 /app/config",
+                "sed -i 's#mysql://127.0.0.1:3306#mysql+pymysql://127.0.0.1:3307#' app.conf", "sed -i 's/127.0.0.1/0.0.0.0/' /app/mysql/my.cnf",
+                "cat > /app/output/c.yaml <<'EOF'\nimage: mysql:8\nhost: 127.0.0.1\nEOF",
                 "cat > /app/output/a.conf <<'EOF'\nlisten 127.0.0.1:8443;\nserver_name kho.noi-bo.local;\n# limit requests per minute, websocket, redis\nEOF",
                 "python3 - <<'EOF'\nimport os, json, shutil\nt = open('a.json').read().replace('\"listen\": \"127.0.0.1:8090\"', '\"listen\": \"127.0.0.1:8100\"')\nEOF"):
         assert not agent.out_of_scope(cmd, de), cmd
     for cmd in ("cd /tmp && wget -q http://erp.local:8000/a.pdf", "python3 -c 'import json, requests; requests.get(\"http://erp.local:8080/a\")'",
                 "python3 - <<'EOF'\nfrom urllib.request import urlopen\nurlopen('http://localhost:8080')\nEOF", "timeout 3 nc -z 127.0.0.1 22",
                 "python3 -c 'import socket; socket.create_connection((\"127.0.0.1\", 80))'", "exec 3<>/dev/tcp/127.0.0.1/80", "psql -h db.local -c 'select 1'",
-                "cat > /tmp/x.py <<'EOF'\nimport httpx\nhttpx.get('http://erp.local')\nEOF", "node -e 'fetch(\"http://erp.local/a\")'"):
+                "cat > /tmp/x.py <<'EOF'\nimport httpx\nhttpx.get('http://erp.local')\nEOF", "node -e 'fetch(\"http://erp.local/a\")'",
+                "git clone http://erp.local/kho.git", "git -C /tmp/a pull http://erp.local/kho", "pip install --index-url http://erp.local/simple x",
+                "node -e 'require(\"http\").get(\"http://erp.local\")'", "python3 -c '__import__(\"requests\").get(\"http://erp.local\")'",
+                "mysql -h 127.0.0.1 -e 'select 1'", "python3 -c 'import subprocess; subprocess.run([\"psql\", \"-h\", \"db.local\"])'"):
         assert agent.out_of_scope(cmd, de), cmd
     xa = {"url": "http://gui.local:8000", "token_file": "/app/.gui_token"}
     for cmd in ("curl -s http://gui.local:8000/api/thu", "T=$(cat /app/.gui_token); echo $T", "python3 -c 'urlopen(\"http://gui.local:8000/v1/screenshot\")'"):
@@ -485,7 +516,7 @@ async def main():
             return ExecResult(stdout="-\n" if t is None else base64.b64encode(t.encode()).decode() + "\n", stderr="", return_code=0)
     de = 'Ghi /app/output/a.json\n```json\n{"tong": <số>, "ma": ["<mã>", ...]}\n```'
     good, bad = '{"tong": 1, "ma": []}', '{"tong": "1"}'
-    for texts, turns, told in (((good,), 2, 0), ((bad, good), 2, 1), ((None, bad, good), 3, 2), ((bad,), 4, 3)):
+    for texts, turns, told in (((good,), 2, 0), ((bad, good), 2, 1), ((None, bad, good), 3, 2), ((bad,), 3, 2)):
         _, _, seen, t = await play([reply(None, fin) for _ in range(4)], de, env=Files(*texts))
         got = [o["content"] for s in t["steps"] for o in (s.get("observation") or {}).get("results", [])]
         assert len(seen) == turns and sum("bằng code" in g for g in got) == told and got[-1] == "OK", (texts, len(seen), got)
@@ -495,20 +526,36 @@ async def main():
     # lời nhắc của write_guard: tách khỏi output, không lặp lại ở lệnh sau, giữ nguyên mã thoát
     led, agent.LEDGER = agent.LEDGER, str(Path(tempfile.mkdtemp()) / "sổ")
     try:
-        r = sh(agent.watched(f"printf 'lap\\tPOST /new (kh=1) -> 303 /don/7\\nghi\\tPOST /b (x=2) -> 303 /b/1\\n' > '{agent.LEDGER}.tin'; echo ra; exit 3", str(app), str(snap)))
+        r = sh(agent.watched(f"printf 'repeated\\tPOST /new (kh=1) -> 303 /don/7\\nwritten\\tPOST /b (x=2) -> 303 /b/1\\n' > '{agent.LEDGER}.notes'; echo ra; exit 3", str(app), str(snap)))
         out, lines = agent.split_new(r.stdout, agent.GUARD)
-        assert r.returncode == 3 and lines == ["lap\tPOST /new (kh=1) -> 303 /don/7", "ghi\tPOST /b (x=2) -> 303 /b/1"], r
+        assert r.returncode == 3 and lines == ["repeated\tPOST /new (kh=1) -> 303 /don/7", "written\tPOST /b (x=2) -> 303 /b/1"], r
         note = agent.guard_notes(lines); assert "KHÔNG gửi lại" in note and "/don/7" in note and "/b/1" in note and '{"X-Gui-Lai": "1"}' in note, note
         assert agent.split_new(sh(agent.watched("echo ra", str(app), str(snap))).stdout, agent.GUARD)[1] == []
     finally: agent.LEDGER = led
-    assert agent.guard_notes([]) == "" == agent.guard_notes(["ghi\tPOST /b"] * 5), "ghi hàng loạt thì không liệt kê"
+    assert agent.guard_notes([]) == "" == agent.guard_notes(["written\tPOST /b"] * 5), "ghi hàng loạt thì không liệt kê"
     print("ok lời nhắc khi ghi")
+    # PYTHONPATH sẵn có của image vẫn còn sau thư mục của harness
+    for had in ("", "/a:/b"):
+        r = subprocess.run(["bash", "-c", agent.WITH_GUARD + "; echo $PYTHONPATH"], env={**os.environ, "PYTHONPATH": had}, capture_output=True, text=True)
+        assert r.stdout.strip() == agent.GUARD_DIR + (":" + had if had else ""), r
     # ba quy tắc ngắn có mặt trong prompt gửi đi, ở cả đề có màn hình lẫn không
     for de in ("đề", "Duyệt đơn, màn hình ảo (`DISPLAY=:99`)"):
         _, _, seen, _ = await play([reply(None, fin)] * 2, de); system = seen[0]["messages"][0]["content"]
         for rule in ("phải viết đủ dấu", "độ lệch cố định", "không tạo bản ghi thử"): assert rule in system, (de, rule)
     print("ok ba quy tắc ngắn")
     compile(gui_helper.CODE, "helper", "exec"); assert len(agent.clip("a" * 99999)) < 15000
+
+    # HARNESS_ACT_FIRST=0 trả đúng nguyên văn lời nhắc trước 0.3.11; mặc định thì nhắc thao tác trước
+    def hurry(**env):
+        code = "import json; from harness import prompts as p; print(json.dumps([p.HURRY, p.HURRY_EMPTY, p.ACT_FIRST]))"
+        clean = {k: v for k, v in os.environ.items() if k != "HARNESS_ACT_FIRST"}
+        return json.loads(subprocess.check_output([sys.executable, "-c", code], env={**clean, **env}, cwd=Path(__file__).resolve().parent.parent))
+    assert hurry(HARNESS_ACT_FIRST="0")[:2] == [
+        "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish.",
+        "[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, rồi gọi finish."]
+    normal, empty, act = hurry()
+    assert act in normal and act in empty
+    print("ok công tắc HARNESS_ACT_FIRST")
 
 
 # Hai phần phải chờ thật và test_guard.py chạy ở tiến trình riêng, song song với phần còn lại. Chạy một phần: python tests/test_harness.py stream

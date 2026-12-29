@@ -19,7 +19,7 @@ Gốc repo cũng là gốc kit BTC (bản `public-100`): mọi lệnh `track2` c
 |---|---|---|
 | `track2.json`, `RELEASE`, `CHECKSUMS.json`, `IMAGES.txt`, `pyproject.toml`, `track2/`, `README.md` | Cấu hình chuẩn, lệnh `track2`, hướng dẫn kit | BTC, không sửa |
 | `tasks/public/`, `tasks/examples/` | 100 task public (không có bộ chấm); 6 task ví dụ có bộ chấm và lời giải mẫu | BTC, không sửa |
-| `harness/` | Harness, lớp vào là `harness.agent:VnptAgent`. `agent.py`: vòng lặp và công cụ; `llm.py`: gọi model, điều nhịp; `history.py`: lược hội thoại; `prompts.py`: prompt; `gui_helper.py`: thao tác màn hình; `report.py`: tóm tắt job | Đội |
+| `harness/` | Harness, lớp vào là `harness.agent:VnptAgent`. `agent.py`: vòng lặp và công cụ; `llm.py`: gọi model, điều nhịp; `history.py`: lược hội thoại; `prompts.py`: prompt; `gui_helper.py`: thao tác màn hình; `write_guard.py`: chặn ghi trùng và thư không dấu, chạy trong container; `output_check.py`: đối chiếu file kết quả với đề; `report.py`: tóm tắt job | Đội |
 | `tests/` | Test offline cho harness | Đội |
 | `nop-bai/` | Dockerfile, `submission.json`, README, báo cáo kỹ thuật và script đóng gói vòng 2 | Đội |
 | `eval/` | Script đánh giá: `check_gui.py`, `timing.py`, `show_steps.py`, `rerun_gui.sh` | Đội |

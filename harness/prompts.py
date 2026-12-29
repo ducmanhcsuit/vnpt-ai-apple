@@ -1,4 +1,5 @@
 """Prompt của harness. Chỉ chứa quy trình làm việc chung, không chứa đáp án hay dữ liệu của task nào."""
+import os
 
 SYSTEM = """Bạn là trợ lý văn phòng cẩn thận, tự làm trọn một nhiệm vụ trong container Linux bằng công cụ. Không có ai để hỏi lại.
 Bài được chấm theo TRẠNG THÁI bạn để lại (file trong /app/output, dữ liệu trên web app hoặc phần mềm), không theo lời bạn nói.
@@ -71,8 +72,9 @@ DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là 
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
 REPEATED = ("[Harness] {n} lần gửi dưới đây trùng với lần đã ghi thành công ở lệnh trước, nên KHÔNG gửi lại mà trả về kết quả cũ. Dùng tiếp mã cũ:\n{writes}\n"
             'Chỉ khi thật sự cần ghi thêm một lần nữa mới gửi kèm headers={{"X-Gui-Lai": "1"}}.')
-UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không dấu:\n{writes}\nViết lại đủ dấu, chép nguyên văn dòng mẫu của đề, rồi chạy lại script; "
-              'phần đã ghi xong sẽ không bị ghi trùng. Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
+UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không dấu:\n{writes}\nViết lại đủ dấu nội dung bị chặn, chép nguyên văn dòng mẫu của đề, rồi chạy lại script. "
+              "Phần đã ghi xong thì bỏ khỏi script hoặc giữ nguyên từng chữ, kể cả chỗ không dấu: sửa chữ ở đó sẽ tạo thêm bản ghi. "
+              'Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
 WRITTEN = "[Harness] Đã ghi thật, script sau dùng lại kết quả này, không tạo lại:\n{writes}"
 WRONG = "[Harness] Đối chiếu file kết quả với đề bằng code, còn sai:\n{problems}\nSửa file rồi gọi finish lại. Nếu đề thật sự yêu cầu như hiện tại thì gọi finish lại luôn."
 ACT_FIRST = ("Nếu đề yêu cầu thao tác trên phần mềm hoặc web (bấm nút, lưu, gửi thư) mà còn việc chưa làm thì làm TRƯỚC, ngay lượt này, với những đối tượng đã đủ dữ kiện; "
@@ -84,6 +86,10 @@ DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} gi�
          "Thao tác không hoàn tác được trên phần mềm thì làm trước với những đối tượng đã đủ dữ kiện. Sau đó mới xem tiếp chỗ còn thiếu và sửa lại.")
 HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa. " + ACT_FIRST +
                "Ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, trong cùng lượt đó hoặc ngay lượt sau, rồi gọi finish.")
+if os.environ.get("HARNESS_ACT_FIRST") == "0":      # dùng lại nguyên văn hai lời nhắc trước 0.3.11, để đo riêng ACT_FIRST với GUI_STICK (QD-017)
+    HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
+    HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
+                   "đúng tên file và định dạng, rồi gọi finish.")
 NOT_ACTED = ("[Harness] CHƯA kết thúc: chưa thấy lần ghi nào lên phần mềm hoặc web mà đề nêu, và còn khoảng {left} giây, đủ cho một hai lượt nữa. "
              "Nếu đề yêu cầu tạo, sửa, duyệt, đóng hay gửi thì làm NGAY lượt này, gộp mọi đối tượng đã đủ dữ kiện vào một script, đừng đọc hay kiểm tra thêm. "
              "Nếu đề chỉ cần đọc, hoặc mọi việc đã làm xong, thì gọi finish lại luôn.")

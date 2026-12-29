@@ -21,6 +21,9 @@ docker save harness:v1 | gzip > image.tar.gz
 | `harness/history.py` | Lược hội thoại để giữ ngữ cảnh ngắn |
 | `harness/prompts.py` | Prompt và các lời nhắc |
 | `harness/gui_helper.py` | Mã trợ giúp chạy trong môi trường task: chụp và thao tác màn hình, đọc ảnh, PDF |
+| `harness/coords.py` | Đổi tọa độ giữa pixel (V Pro) và thang 0 đến 1000 (V Swift, V Flash) |
+| `harness/write_guard.py` | Chạy trong môi trường task: chặn ghi trùng và nội dung tiếng Việt thiếu dấu khi script gửi qua `requests` |
+| `harness/output_check.py` | Đối chiếu file kết quả với mẫu trong đề |
 | `harness/wheels/` | Thư viện Python đưa vào môi trường task, vì môi trường đó không có mạng |
 | `harness/report.py` | Tóm tắt kết quả chạy, chỉ dùng khi phát triển |
 | `requirements.txt` | Thư viện của image, ghim phiên bản |
