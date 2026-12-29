@@ -1,4 +1,4 @@
-# Tiến độ (cập nhật 27/12/2026)
+# Tiến độ (cập nhật 29/12/2026)
 
 ## Harness 0.3.8: 0.3.2 cộng ba quy tắc ngắn, đo xen kẽ `bien-the` 10/12 so với 11/12 của 0.3.2, chưa chốt (27/12/2026)
 
@@ -24,6 +24,12 @@ Nhánh `harness-0.3.4`, tách từ 0.3.2, chỉ đổi prompt. Hai quy tắc:
 
 Nguồn lỗi: run `20261226-1212-bien-the-h032` (9/12). Việc tiếp theo: khi có hạn mức mới, đo `bien-the` 4 task × 3 lần so với 9/12, rồi `dev` và `holdout`, sau đó mới quyết định giữ hay bỏ. Số 0.3.3 thuộc bản thử GUI, chưa giữ, không nằm trong bản này.
 
+## Máy Windows của Bách: đo 0.3.7 và batch `b0006` (27–29/12/2026)
+
+Bản `e8e7647` (harness 0.3.7, trước khi đội quyết định không giữ 0.3.7). 6 task ví dụ 6/6 (`20261227-2334-vi-du-h037`). `bien-the` 4/12 (`20261227-2334-bien-the-h037`), chạy lúc key bị dùng chung, chờ nhịp khoảng 70% thời gian, không dùng làm mốc.
+
+Batch `b0006` (0.3.7, `-n 1`): 100/100 lượt, 26,1 triệu token, 18 lượt không gọi finish, thời gian trung bình 414 giây. Từ 9:11 đến hết ngày 28/12 V Pro trả 429 liên tục (V Swift và V Flash vẫn trả lời), nên batch dừng ở 85 lượt rồi chạy tiếp bằng `batch resume` lúc 3:35 ngày 29/12. Lượt `d5.tra-cuu-bao-hanh.s0102` chạy đúng lúc bị chặn, không có bước nào và không được resume chạy lại. 9 bài GUI có đáp án đội tự lập đều khớp. Đã đóng gói `batch_b0006.zip`, chưa nộp.
+
 ## Máy Windows của Bách: cài kit, đo 0.3.0 → 0.3.2 cục bộ (26/12/2026)
 
 Máy Windows 11, Docker Desktop, chạy `track2` thẳng trên Windows (không qua WSL). Cần Python ở chế độ UTF-8, nếu không Harbor đọc đề lỗi `UnicodeDecodeError` cp1252: dùng `t2.cmd` ở gốc repo thay cho `.venv/bin/track2`, ví dụ `.\t2.cmd run -p ...`. Test offline đạt trừ test công cụ gui (cần `xdotool` của Linux).
@@ -37,8 +43,6 @@ Máy Windows 11, Docker Desktop, chạy `track2` thẳng trên Windows (không q
 | `20261226-do-h032` | 0.3.2 cục bộ (chờ mẩu đầu 20 s) | 6 bài dev hết giờ: request bị cắt 74 → 17, finish 1/6 → 4/6 |
 
 Sau khi gộp: quy tắc hai chiều còn trong `main` (QD-006). Phần chờ mẩu đầu 20 s (QD-007) đã được thay bằng request dự phòng của nhánh 0.3.1 của đội, nên không còn trong code. Chờ nhịp ở vòng 1 là do hạn mức 53.300 token/phút của V Pro.
-
-Lưu ý: số QD-006 của mục "quy tắc hai chiều" trùng với QD-006 trong bản chưa commit của cây chính (mục 0.3.5 ở trên). Khi commit các mục đó cần đánh số tiếp từ QD-008.
 
 ## Harness 0.2.9: đã đo, CHƯA chốt giữ hay bỏ, chưa commit (25/12/2026)
 
