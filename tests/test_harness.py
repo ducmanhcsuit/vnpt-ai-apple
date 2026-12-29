@@ -484,6 +484,13 @@ async def main():
         assert not agent.out_of_scope(cmd, de, xa), cmd
     env, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ps aux"})), reply(None, fin), reply(None, fin)])
     assert not any("ps aux" in c for c in env.cmds) and "từ chối" in seen[1]["messages"][-1]["content"]
+    web = "Trả lời thư tại http://shop.local:8080"
+    for cmd in ('curl -s -X POST http://shop.local:8080/mail/send --data "to=a@b.vn&subject=Re: test&body=x&in_reply_to=M-1"', "curl http://shop.local:8080/m -d 'to=a&noi_dung=test'",
+                "python3 -c \"import requests; requests.post('http://shop.local:8080/m', data={'body': 'xxx'})\""):
+        assert "chữ thử" in agent.out_of_scope(cmd, web), cmd
+    for cmd in ("curl http://shop.local:8080/m -d 'to=a&body=Kính gửi anh'", "python3 -c \"import requests; body = x; requests.post('http://shop.local:8080/m', data={'body': body})\"",
+                "curl http://shop.local:8080/m -d 'body=OK'", "grep 'body=x' /tmp/a.html"):
+        assert not agent.out_of_scope(cmd, web), cmd
     print("ok chặn lệnh ngoài phạm vi")
     # tệp mới ngoài thư mục kết quả: báo đúng một lần, giữ mã thoát; tệp có sẵn, tệp trong output và trong /tmp thì không báo
     app = Path(tempfile.mkdtemp()); (app / "files/con").mkdir(parents=True); (app / "output").mkdir(); snap = app.parent / (app.name + ".ds")

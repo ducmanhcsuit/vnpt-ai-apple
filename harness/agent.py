@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.22"
+VERSION = "0.3.23"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
@@ -103,6 +103,10 @@ CLIENT = re.compile(
     r"|\b(?:import|from)\b[^\n]*\b(?:requests|socket|httpx|aiohttp|websockets?|smtplib|imaplib|poplib|ftplib|telnetlib|paramiko|psycopg2?|pymysql|mysql|redis|pymongo|sqlalchemy|xmlrpc)\b", re.M)
 
 
+# Gửi chữ thử để dò tên trường của form: thư đã gửi thì không rút lại được. Chỉ xét trường nội dung thư, với những chữ không thể là nội dung thật.
+TRIAL = re.compile(r"\b(?:body|content|message|noi_?dung)[\"']?\s*[=:]\s*[\"']?(x+|test\w{0,3}|abc|asdf|thu|thử|foo|hello)(?=[&\"'\s,}]|$)", re.I)
+
+
 def out_of_scope(command, instruction, gui=None):
     """Lý do từ chối một lệnh nằm ngoài phạm vi đề, hoặc None."""
     if gui and "url" in gui and (re.search(r"\b" + re.escape(re.sub(r"^https?://|:\d+$", "", gui["url"])) + r"\b", command) or gui["token_file"] in command):
@@ -112,6 +116,8 @@ def out_of_scope(command, instruction, gui=None):
     extra = set(HOST.findall(command)) - set(HOST.findall(instruction))
     if extra and CLIENT.search(command):
         return f"đề không cho truy cập {', '.join(sorted(extra))}. Chỉ làm qua những địa chỉ hoặc phần mềm mà đề nêu."
+    if WRITE.search(command) and (m := TRIAL.search(command)):
+        return f'nội dung gửi chỉ là chữ thử ("{m[1]}"), mà thư hay bản ghi đã gửi thì không rút lại được. Muốn biết tên trường thì GET trang có form, rồi gửi luôn nội dung thật.'
     return None
 
 
