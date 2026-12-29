@@ -236,10 +236,23 @@ async def main():
     clock = Clock(); e = err(openai.RateLimitError, 429)
     _, _, seen, _ = await play([e, e, reply(None, fin), reply(None, fin)], pace=llm.Pace(clock=clock, sleep=clock.sleep))
     assert {s["model"] for s in seen} == {"x/v-pro"} and clock.t > 4, "429 thì chờ, không đổi model"
+    # Riêng V Pro hết hạn mức (hạn mức vòng 1 chia theo model): bị từ chối bốn lần liền thì dùng model kế tiếp, một lát sau mới thử lại V Pro.
+    class Slow(Env):
+        async def exec(self, command, **kw):
+            if "lau" in command: clock.t += 130
+            return await super().exec(command, **kw)
+    ls, lau = ("run_shell", {"command": "ls"}), ("run_shell", {"command": "lau"})
+    clock = Clock(); shut = lambda: llm.Pace(clock=clock, sleep=clock.sleep)
+    _, _, seen, _ = await play([e] * 4 + [reply(None, ls), reply(None, lau), e, reply(None, lau), reply(None, fin), reply(None, fin)], pace=shut(), env=Slow())
+    assert [s["model"][2:] for s in seen] == ["v-pro"] * 4 + ["v-swift", "v-swift", "v-pro", "v-swift", "v-swift", "v-swift"], ("429 bốn lần liền thì đổi model", [s["model"] for s in seen])
+    assert clock.t < 130 * 2 + 110, ("đổi model thì không chờ tiếp phần nghỉ của model cũ", clock.t)
+    clock = Clock()
+    _, _, seen, _ = await play([e] * 4 + [reply(None, lau), reply(None, ls), reply(None, fin), reply(None, fin)], pace=shut(), env=Slow())
+    assert [s["model"][2:] for s in seen] == ["v-pro"] * 4 + ["v-swift"] + ["v-pro"] * 3, ("V Pro nhận lại thì quay về V Pro", [s["model"] for s in seen])
     _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "a"}), ("run_shell", {"command": "b"})),
                                 err(openai.BadRequestError, 400, "maximum context length"), reply(None, fin), reply(None, fin)])
     for s in seen: paired(s["messages"])
-    print("ok 5xx đổi model, 429 giữ model, vượt ngữ cảnh")
+    print("ok 5xx đổi model, 429 chờ rồi mới đổi model, vượt ngữ cảnh")
 
     llm.asyncio = asyncio
 
