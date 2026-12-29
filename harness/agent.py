@@ -19,7 +19,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.20"
+VERSION = "0.3.21"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
@@ -372,13 +372,14 @@ class VnptAgent(BaseAgent):
             return False
 
     async def copy_images(self, shown, context, step):
-        """Thêm bản chép độc lập vào kết quả của các lần xem ảnh trong lượt này. shown: [(nội dung tin nhắn tool, dòng kết quả trong trajectory)]."""
+        """Thêm bản chép độc lập vào kết quả của các lần xem ảnh trong lượt này. shown: [(nội dung tin nhắn tool, dòng kết quả trong trajectory)].
+        Che chữ số: model phụ đọc dấu tiếng Việt tốt hơn V Pro nhưng đọc chữ số mờ kém hơn, và V Pro hay theo bản chép (QD-028)."""
         jobs = [(out, line, self.llm.copy_text(p["image_url"]["url"], prompts.COPY)) for out, line in shown for p in out if p["type"] == "image_url"]
         spent = [0, 0]
         for (out, line, _), (text, tin, tout) in zip(jobs, await asyncio.gather(*(j[2] for j in jobs))):
             spent = [spent[0] + tin, spent[1] + tout]
             if text:
-                out.append({"type": "text", "text": prompts.COPIED.format(text=clip(text, 2500))})
+                out.append({"type": "text", "text": prompts.COPIED.format(text=clip(re.sub(r"\d", "#", text), 2500))})
                 line["content"] += "\n" + out[-1]["text"]
         context.n_input_tokens, context.n_output_tokens = context.n_input_tokens + spent[0], context.n_output_tokens + spent[1]
         step["extra"]["copy_tokens"] = spent

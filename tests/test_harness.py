@@ -410,8 +410,8 @@ async def main():
     # chép ảnh độc lập: bản chép đi kèm ảnh, không lộ điều model chính đã đọc, tính vào token; hỏng, hết chữ hoặc bị tắt thì như không có
     def last_view(seen): return next(m["content"] for m in reversed(seen[-1]["messages"]) if m["role"] == "tool" and isinstance(m["content"], list))
     view = lambda: [reply(None, xem, xem), reply(None, fin), reply(None, fin)]
-    _, ctx, seen, traj = await play(view(), env=ViewEnv(), copy="Họ tên: Trần Văn A"); got = last_view(seen); paired(seen[-1]["messages"])
-    assert "Trần Văn A" in got[-1]["text"] and "đối chiếu" in got[-1]["text"] and sum(p["type"] == "image_url" for p in got) == 1, got
+    _, ctx, seen, traj = await play(view(), env=ViewEnv(), copy="Họ tên: Trần Văn A, số 0451"); got = last_view(seen); paired(seen[-1]["messages"])
+    assert "Trần Văn A, số ####" in got[-1]["text"] and "đối chiếu" in got[-1]["text"] and sum(p["type"] == "image_url" for p in got) == 1, got
     assert ctx.n_input_tokens == 3 * 100 + 2 * 800 and ctx.n_output_tokens == 3 * 5 + 2 * 60, (ctx.n_input_tokens, ctx.n_output_tokens)
     assert "Trần Văn A" in json.dumps(traj["steps"][2]["observation"], ensure_ascii=False) and traj["steps"][2]["extra"]["copy_tokens"] == [1600, 120]
     for bad in ("KHÔNG CÓ CHỮ", err(openai.RateLimitError, 429), RuntimeError("x")):
