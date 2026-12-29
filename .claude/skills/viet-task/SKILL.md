@@ -25,7 +25,7 @@ eval/tasks/tu-viet/<nhom>-<NN>-<slug>/     # hoặc eval/tasks/bien-the/<public-
 
 ## Các bước
 
-1. **Chọn nhóm**: đếm task hiện có theo `meta.json`, chọn nhóm đang ít nhất (trừ khi người dùng chỉ định). Với biến thể: đọc task public gốc trong `dev` (task `holdout` không dùng làm gốc).
+1. **Chọn nhóm**: đếm task hiện có theo `meta.json`, chọn nhóm đang ít nhất (trừ khi người dùng chỉ định). Với biến thể: đọc task public gốc.
 
 2. **Viết đề** (`instruction.md`): giọng người dùng thật, có dấu, nêu rõ output ở đâu và dạng gì như đề BTC thường làm. Với biến thể, đổi ít nhất hai trong ba thứ: dữ liệu, cách diễn đạt, định dạng output, sao cho lời giải cứng cho bản gốc sẽ sai ở bản mới.
 

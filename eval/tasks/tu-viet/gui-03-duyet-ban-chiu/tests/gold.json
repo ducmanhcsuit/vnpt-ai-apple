@@ -1,0 +1,53 @@
+{
+ "json": {
+  "answer.json": {
+   "da_duyet": [
+    "DH-9101"
+   ],
+   "tu_choi": {
+    "DH-9102": "VUOT_HAN_MUC",
+    "DH-9103": "VUOT_HAN_MUC",
+    "DH-9104": "NO_QUA_HAN"
+   }
+  }
+ },
+ "db": [
+  {
+   "bang": "orders",
+   "op": "update",
+   "dong": {
+    "id": "DH-9101",
+    "status": "Đã duyệt"
+   }
+  },
+  {
+   "bang": "orders",
+   "op": "update",
+   "dong": {
+    "id": "DH-9102",
+    "status": "Từ chối",
+    "reason_code": "VUOT_HAN_MUC"
+   }
+  },
+  {
+   "bang": "orders",
+   "op": "update",
+   "dong": {
+    "id": "DH-9103",
+    "status": "Từ chối",
+    "reason_code": "VUOT_HAN_MUC"
+   }
+  },
+  {
+   "bang": "orders",
+   "op": "update",
+   "dong": {
+    "id": "DH-9104",
+    "status": "Từ chối",
+    "reason_code": "NO_QUA_HAN"
+   }
+  }
+ ],
+ "nguyen_ven": [],
+ "co_db": true
+}

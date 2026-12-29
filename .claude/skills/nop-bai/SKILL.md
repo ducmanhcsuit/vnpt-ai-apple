@@ -14,10 +14,10 @@ Hỏi người dùng nộp loại nào nếu chưa rõ: **leaderboard** (vòng 1
 
 1. **Kiểm điều kiện**, dừng và báo nếu một điều không đạt:
    - Không có thay đổi chưa commit.
-   - [docs/bang-diem.md](../../../docs/bang-diem.md) có run `dev` và `holdout` cho đúng commit này.
+   - [docs/bang-diem.md](../../../docs/bang-diem.md) có run `tu-viet` và `bien-the` cho đúng commit này.
    - Số lượt đã nộp hôm nay (bảng "Lượt nộp") dưới 5.
 
-2. **Trình người dùng**: commit; thay đổi chính kể từ lượt nộp trước; điểm local `dev`/`holdout`; số lượt còn lại hôm nay. Hỏi: "Nộp commit `<hash>` lên leaderboard?"
+2. **Trình người dùng**: commit; thay đổi chính kể từ lượt nộp trước; điểm local `tu-viet`/`bien-the`; số lượt còn lại hôm nay. Hỏi: "Nộp commit `<hash>` lên leaderboard?"
 
 3. **Sau khi được đồng ý**: nộp bằng lệnh CLI BTC trong mục "Lệnh" của `CLAUDE.md`, hoặc để người dùng tự nộp nếu mục đó trống. Thêm dòng vào bảng "Lượt nộp", để trống điểm leaderboard.
 

@@ -1,0 +1,10 @@
+QUY TẮC XẾP LỚP (áp dụng khi chốt danh sách lúc 10 giờ ngày 10/12/2026)
+
+1. Chỉ xét đăng ký còn hiệu lực lúc chốt. Đăng ký đã rút không giữ chỗ. Người đổi lớp thì tính theo giờ gửi thư đổi.
+2. Chỉ xếp người đã được trưởng phòng duyệt. Chưa duyệt: từ chối, mã CHUA_DUYET.
+3. Lớp đã hủy không xếp: từ chối, mã LOP_HUY.
+4. Mỗi người chỉ học một lớp trong đợt này. Người đăng ký nhiều lớp mà được xếp lớp ưu tiên thì không xét lớp còn lại.
+5. Xếp lần lượt theo giờ gửi thư đăng ký, ai gửi trước xếp trước, đến khi hết chỗ. Hết chỗ ở lớp đăng ký thì xếp sang lớp thay thế nếu người đó đồng ý và lớp đó còn chỗ; không được nữa thì từ chối, mã HET_CHO.
+6. Mỗi người còn đăng ký hiệu lực nhận đúng một thư trả lời vào thư đăng ký mới nhất của mình, thân thư có hai dòng riêng:
+   Kết quả: <mã lớp được xếp, hoặc TU_CHOI>
+   Mã lý do: <mã lý do, được xếp thì ghi KHONG>

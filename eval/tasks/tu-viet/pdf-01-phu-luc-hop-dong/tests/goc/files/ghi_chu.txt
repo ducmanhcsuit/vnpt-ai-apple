@@ -1,0 +1,4 @@
+Ghi chú khi lập bảng (chốt ngày 30/11/2026)
+- Chỉ áp dụng phụ lục đã có đủ chữ ký hai bên và đã có hiệu lực tính đến ngày chốt. Áp dụng theo thứ tự ngày ký.
+- Gia hạn theo tháng: ngày hết hạn cũ là ngày cuối tháng thì ngày hết hạn mới cũng là ngày cuối tháng.
+- Số phụ lục hiệu lực: đếm mọi phụ lục đã ký và đã có hiệu lực, kể cả phụ lục hủy bỏ phụ lục khác và phụ lục về sau bị hủy.

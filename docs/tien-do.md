@@ -1,4 +1,21 @@
-# Tiến độ (cập nhật 26/12/2026)
+# Tiến độ (cập nhật 29/12/2026)
+
+## Harness 0.3.17: đã đo, đề nghị dùng cho `b0007` (29/12/2026)
+
+Nhánh `harness-0.3.16`: `1ca8963` là bản 0.3.16 (ghép `harness-0.3.15` của máy Linux), `e01471e` là bản 0.3.17 (thêm ba phần của QD-025). Chưa push. Từ đây không thêm tính năng.
+
+| Run | Kết quả |
+|---|---|
+| Ba bài GUI, 0.3.16, V Pro | 2/3 |
+| 20 task tổng hợp, 0.3.16 | 17/20 |
+| 20 task tổng hợp, 0.3.17 | 16/20 |
+
+Việc tiếp theo:
+1. Người dùng chọn bản cho `b0007`. V Pro hôm nay đã dùng khoảng 19,8 triệu token (mọi run ngày 29/12, chủ yếu key thứ hai), phần còn lại của 40 triệu không đủ cho một batch khoảng 26 triệu, nên mở khi hạn mức ngày được cấp lại.
+2. Lỗi còn lại nhiều nhất là E7 ở bài GUI (5/6 lượt GUI trên task tổng hợp hết giờ), chờ nhịp 255–358 giây mỗi lượt.
+3. Gộp tài liệu: `docs/` ở cây chính (nhánh `harness-0.2.7`, chưa commit) có QD-023, QD-024; `docs/` trên nhánh `harness-0.3.16` có QD-018 đến QD-022.
+
+Từ 29/12 không còn tập `holdout`, xem QD-023.
 
 ## Harness 0.3.7: giữ trọn ghi chú đọc ảnh, test offline đạt, CHƯA đo trên gateway (27/12/2026)
 

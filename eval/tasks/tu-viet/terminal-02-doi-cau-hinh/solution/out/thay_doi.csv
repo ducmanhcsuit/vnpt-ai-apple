@@ -1,0 +1,10 @@
+tep,khoa,gia_tri_cu,gia_tri_moi
+ung_dung.ini,may_chu.thoi_gian_cho,15000,25000
+ung_dung.ini,co_so_du_lieu.ket_noi_toi_da,40,70
+ung_dung.ini,phien.thoi_han,30,90
+.env.van_hanh,GIU_NHAT_KY,14,56
+.env.van_hanh,GIO_GUI_NHAC,07:30,06:45
+.env.van_hanh,MAY_NHAT_KY,log-01.noi-bo:9200,log-02.noi-bo:9200
+cong.yaml,tuyen.ket-qua.gioi_han,60,180
+cong.yaml,bao_mat.chi_https,false,true
+cong.yaml,bao_mat.tuoi_hsts,0,15552000

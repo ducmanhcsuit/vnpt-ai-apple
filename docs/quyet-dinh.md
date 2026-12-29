@@ -75,3 +75,23 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Quyết định / Kết quả**: trước mẩu đầu chờ `FIRST` = 20 s; sau mẩu đầu vẫn cắt khi lặng quá `SILENCE` = 12 s. 6 bài dev hết giờ: request bị cắt 74 → 17, gọi finish 1/6 → 4/6, có file kết quả 4/6 → 6/6 (`20261226-do-h032`)
 - **Lý do**: cắt sớm chỉ có lợi khi request treo hẳn; ở đây đa số lần cắt là oan. Lưu ý: lúc đo lại, gateway không còn cụm 10 s (mẩu đầu chậm nhất 6,4 s), nên một phần cải thiện có thể do gateway, không hẳn do bản sửa
 - **Còn lại**: chờ nhịp 113–300 s mỗi bài. Nguyên nhân là hạn mức token của V Pro ở vòng 1: 53.300 token/phút, trong khi mỗi lần gọi gửi 20–40 nghìn token, nên V Pro chỉ nhận khoảng 2 lần gọi/phút cho cả đội ([API] mục 3.8, xem [luật chơi](luat-choi-ky-thuat.md)). Lúc bão hòa, lượng token đo được là 54–68 nghìn/phút, khớp với trần đó. Vòng 2 hạn mức tính riêng từng task (300.000 token/phút chung ba model) nên nút thắt này không còn. (Bản ghi trước kết luận nhầm là giới hạn theo số request, viết trước khi đọc tài liệu API v1.2.)
+
+### QD-023 · 29/12 · Bỏ tập holdout, đo tổng quát hoá bằng 20 task tổng hợp
+- **Trạng thái**: chốt (người dùng quyết)
+- **Bối cảnh**: 30 task `holdout` không có bộ chấm nên chưa bao giờ cho ra con số nào, trong khi lỗi nằm ở đó không được phép xem. `b0006` có ít nhất 2 bài sai trong 30 bài này
+- **Quyết định / Kết quả**: Cả 100 task public là `dev`, được đọc trajectory và phân tích lỗi. Đo tổng quát hoá bằng `tu-viet` (20 task mới, dữ liệu và quy chế không lấy từ bộ public, có bộ chấm) và `bien-the`. Lỗi ở task public chỉ dùng để tìm quy tắc chung, không sửa để lấy điểm public
+- **Lý do**: có điểm thật để so hai bản harness, thay cho tập giữ kín không đo được. Hạn chế: task tổng hợp do đội viết nên có thể dễ hơn hoặc lệch kiểu so với Private Test
+- **Đánh số**: QD-018 đến QD-022 nằm ở nhánh `harness-0.3.15` (máy Linux)
+
+### QD-024 · 29/12 · Bản 0.3.16: báo xong khi còn kịp mà chưa thao tác thì hỏi lại một lần
+- **Trạng thái**: đã sửa trên nhánh `harness-0.3.16` (`9e18957`), test offline đạt. Có trong cả hai bản A/B ngày 29/12 nhưng chưa kích hoạt lần nào trong 40 lượt, nên chưa biết có lợi không
+- **Bối cảnh**: E7, `b0006`: hai bài đã có đủ đáp án nhưng model gọi `finish` khi còn khoảng 80 giây vì ngại không kịp, phần mềm chưa có thao tác nào. Còn dưới 110 giây thì harness nhận `finish` luôn, không tự kiểm
+- **Quyết định / Kết quả**: Khi model báo xong lúc còn trên 35 giây mà chưa có lệnh nào ghi lên web đề nêu, hoặc bài làm qua màn hình chưa qua bước tự kiểm, harness hỏi lại đúng một lần và yêu cầu làm nốt bằng một script
+- **Lý do**: đây là hướng đã có ở 0.3.5 (QD-011), bị bỏ ở 0.3.8 cùng cả gói (QD-014) mà chưa đo riêng. Lần này chỉ thêm một mình phần đó để đo được riêng. Đề chỉ cần đọc web thì mất thêm một lượt gọi. Lời hỏi không cứu được bài kết luận xong khi còn dưới 35 giây
+
+### QD-025 · 29/12 · Bản 0.3.17: ba phần rút từ báo cáo nghiên cứu #06, kèm phiếu duyệt lỗi cho người
+- **Trạng thái**: đã đo A/B trên `tu-viet`: 0.3.17 được 16/20, 0.3.16 được 17/20, coi như ngang (mỗi bài một lượt). Đề nghị giữ vì phần chép ảnh sửa đúng một lỗi E9, và không lượt sai nào do phần mới; chờ người dùng chốt
+- **Bối cảnh**: báo cáo đề xuất theo ba paper (Learning from Failure, CANDID, VISTA). Đối chiếu với trajectory của đội trước khi chọn
+- **Quyết định / Kết quả**: (1) Khi model xem một ảnh, harness nhờ V Flash (dự phòng V Swift) chép lại chữ trong ảnh, không cho biết model chính đã đọc ra gì, rồi đưa bản chép kèm ảnh để đối chiếu. (2) Khi script hỏng mà file kết quả cũ còn đó, harness nêu tên file chưa được ghi lại, và nhắc lại lúc tự kiểm. (3) Khi gọi `finish`, model phải khai việc chưa xong; còn việc và còn trên 35 giây thì harness trả lại một lần. (4) `eval/soi_loi.py` lập phiếu để người chốt mã lỗi và quy tắc chung. Tắt riêng từng phần bằng `HARNESS_OFF=copy,stale,pending`
+- **Lý do**: (1) thử ngoài vòng lặp trên hai ảnh từng đọc sai tên ở `b0006`: V Flash và V Swift đúng 12/12 lượt với vùng cắt, 8/8 với cả trang, 1–4 giây và khoảng 400–1.900 token mỗi ảnh. Bản chép vẫn sai vài số nhà và số phiếu nên chỉ để đối chiếu. (4) trên `b0006`, phiếu lọc 100 lượt còn 36 và giữ 9 trên 10 bài sai đã biết
+- **Không làm**: phát hiện bấm lặp (CANDID), vì chỉ 3 trên 115 lượt GUI ở `b0002`–`b0006` có thao tác lặp từ ba lần, cả ba là cùng một bài cuộn báo cáo; sinh nhiều phương án mỗi bước, vì tốn request; quản lý ngữ cảnh kiểu VISTA, vì 0.3.13 đã giữ kết quả đã tính. Không khôi phục `holdout` như báo cáo khuyên, vì đã chốt bỏ ở QD-023

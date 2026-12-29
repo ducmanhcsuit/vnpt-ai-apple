@@ -1,0 +1,9 @@
+QUY ƯỚC LƯU TRỮ HỒ SƠ ĐIỆN TỬ
+
+1. Hồ sơ là tệp .txt có dòng "Số:" ở đầu. Tệp khác để yên tại chỗ.
+2. Hồ sơ đã ban hành chuyển vào /app/luu_tru/<năm>/<loại>/<số hiệu>.txt. Năm là năm của ngày ban hành ghi trong hồ sơ. Số hiệu là phần trước dấu gạch chéo, ví dụ "HD-105/2025" thì tệp là HD-105.txt.
+3. Loại theo hai chữ đầu của số hiệu: HD là hop_dong, BB là bien_ban, CV là cong_van, QD là quyet_dinh.
+4. Hồ sơ có dòng "Độ mật: Mật" chuyển vào /app/luu_tru/MAT/<số hiệu>.txt, không chia theo năm và loại.
+5. Bản nháp để yên tại chỗ.
+6. Hồ sơ đã ban hành có nhiều bản giống hệt nhau thì chỉ lưu một bản, xóa các bản còn lại khỏi kho.
+7. Không sửa nội dung tệp. Thư mục rỗng trong kho giữ hay xóa đều được.

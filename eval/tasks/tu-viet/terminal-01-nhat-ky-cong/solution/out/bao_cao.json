@@ -1,0 +1,50 @@
+{
+ "ngay": "2026-12-03",
+ "dich_vu": {
+  "dat-ve": {
+   "so_yeu_cau": 904,
+   "so_loi": 25,
+   "ty_le_loi": 2.77,
+   "p95_ms": 876
+  },
+  "thanh-toan": {
+   "so_yeu_cau": 885,
+   "so_loi": 29,
+   "ty_le_loi": 3.28,
+   "p95_ms": 885
+  },
+  "tim-kiem": {
+   "so_yeu_cau": 811,
+   "so_loi": 10,
+   "ty_le_loi": 1.23,
+   "p95_ms": 846
+  }
+ },
+ "gio_vuot_nguong": [
+  {
+   "dich_vu": "dat-ve",
+   "gio": "09:00",
+   "so_loi": 9
+  },
+  {
+   "dich_vu": "dat-ve",
+   "gio": "10:00",
+   "so_loi": 8
+  },
+  {
+   "dich_vu": "thanh-toan",
+   "gio": "07:00",
+   "so_loi": 3
+  },
+  {
+   "dich_vu": "thanh-toan",
+   "gio": "20:00",
+   "so_loi": 13
+  },
+  {
+   "dich_vu": "tim-kiem",
+   "gio": "15:00",
+   "so_loi": 5
+  }
+ ]
+}

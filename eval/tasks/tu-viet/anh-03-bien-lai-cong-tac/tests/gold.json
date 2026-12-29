@@ -1,0 +1,22 @@
+{
+ "json": {
+  "cong_tac_phi.json": {
+   "theo_loai": {
+    "di_chuyen": 590000,
+    "an_uong": 821000,
+    "luu_tru": 1404000,
+    "khac": 96000
+   },
+   "tong": 2911000,
+   "khong_thanh_toan": [
+    "IMG_53.jpg",
+    "IMG_96.jpg",
+    "IMG_72.jpg"
+   ]
+  }
+ },
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": false
+}

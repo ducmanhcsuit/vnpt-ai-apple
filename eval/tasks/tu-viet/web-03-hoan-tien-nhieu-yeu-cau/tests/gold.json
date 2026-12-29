@@ -1,0 +1,178 @@
+{
+ "json": {
+  "ket_qua.json": {
+   "YC-51": {
+    "ket_qua": "HOAN",
+    "so_tien": 420000,
+    "ma_ly_do": null
+   },
+   "YC-52": {
+    "ket_qua": "HOAN",
+    "so_tien": 1125000,
+    "ma_ly_do": null
+   },
+   "YC-53": {
+    "ket_qua": "TU_CHOI",
+    "so_tien": 0,
+    "ma_ly_do": "QUA_HAN"
+   },
+   "YC-54": {
+    "ket_qua": "TU_CHOI",
+    "so_tien": 0,
+    "ma_ly_do": "KHONG_AP_DUNG"
+   },
+   "YC-55": {
+    "ket_qua": "TU_CHOI",
+    "so_tien": 0,
+    "ma_ly_do": "KHONG_AP_DUNG"
+   },
+   "YC-56": {
+    "ket_qua": "TU_CHOI",
+    "so_tien": 0,
+    "ma_ly_do": "CHUA_GIAO"
+   },
+   "YC-57": {
+    "ket_qua": "HOAN",
+    "so_tien": 320000,
+    "ma_ly_do": null
+   },
+   "YC-58": {
+    "ket_qua": "HOAN",
+    "so_tien": 2150000,
+    "ma_ly_do": null
+   },
+   "YC-59": {
+    "ket_qua": "CHO_BO_SUNG",
+    "so_tien": 0,
+    "ma_ly_do": "THIEU_THONG_TIN"
+   },
+   "YC-60": {
+    "ket_qua": "TU_CHOI",
+    "so_tien": 0,
+    "ma_ly_do": "DA_HOAN"
+   }
+  }
+ },
+ "db": [
+  {
+   "bang": "refunds",
+   "op": "insert",
+   "dong": {
+    "note": "YC-51",
+    "order_id": "DH-7101",
+    "sku": "VI-NAM",
+    "amount": 420000,
+    "reason": "Hàng lỗi"
+   }
+  },
+  {
+   "bang": "refunds",
+   "op": "insert",
+   "dong": {
+    "note": "YC-52",
+    "order_id": "DH-7102",
+    "sku": "TUI-XACH",
+    "amount": 1125000,
+    "reason": "Khách đổi ý"
+   }
+  },
+  {
+   "bang": "refunds",
+   "op": "insert",
+   "dong": {
+    "note": "YC-57",
+    "order_id": "DH-7107",
+    "sku": "BAO-THE",
+    "amount": 320000,
+    "reason": "Giao sai hàng"
+   }
+  },
+  {
+   "bang": "refunds",
+   "op": "insert",
+   "dong": {
+    "note": "YC-58",
+    "order_id": "DH-7108",
+    "sku": "CAP-DA",
+    "amount": 2150000,
+    "reason": "Hàng lỗi"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-51",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-52",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-53",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-54",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-55",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-56",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-57",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-58",
+    "status": "Đã đóng"
+   }
+  },
+  {
+   "bang": "tickets",
+   "op": "update",
+   "dong": {
+    "id": "YC-60",
+    "status": "Đã đóng"
+   }
+  }
+ ],
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": true
+}

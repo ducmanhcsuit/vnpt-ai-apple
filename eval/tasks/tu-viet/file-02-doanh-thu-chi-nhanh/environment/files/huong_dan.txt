@@ -1,0 +1,12 @@
+HƯỚNG DẪN TỔNG HỢP DOANH THU QUÝ IV/2026
+
+- Kỳ báo cáo: từ 01/10/2026 đến hết 31/12/2026, tính theo ngày chứng từ.
+- BAN cộng vào doanh thu, TRA trừ khỏi doanh thu, HUY bỏ qua.
+- Một số chứng từ có thể xuất lặp trong tệp, chỉ tính một lần.
+- Tên nhóm hàng chuẩn: Đồ gia dụng (ĐGD), Văn phòng phẩm (VPP), Thực phẩm khô (TPK). Cách viết khác nhau phải quy về tên chuẩn.
+- Tệp Đà Nẵng ghi đơn vị nghìn đồng.
+
+ĐIỀU CHỈNH SAU ĐỐI CHIẾU (đã duyệt)
+1. Chứng từ DN1001 hạch toán nhầm chi nhánh, chuyển nguyên số tiền sang Hà Nội.
+2. Chứng từ CT1001 ghi sai số tiền, số đúng là 6.539.000 đồng.
+3. Chứng từ HP1000 đã hủy sau khi xuất tệp.
