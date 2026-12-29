@@ -21,3 +21,9 @@ build/
 
 # Đóng gói: bài nộp batch_*.zip và kit gốc của BTC trong docs/
 *.zip
+
+# Các bản harness khác, mỗi bản một nhánh (git worktree)
+worktrees/
+
+# Bản sao repo để chuyển máy
+*.bundle
