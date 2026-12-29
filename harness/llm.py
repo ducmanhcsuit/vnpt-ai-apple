@@ -176,9 +176,9 @@ class LLM:
         return NS(id=rid, usage=usage, choices=[NS(finish_reason=finish, message=msg)])
 
     async def call(self, order, messages, tools, deadline, think="medium", tool_choice="auto", max_tokens=8192, stick=2):
-        """order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model. Hết giờ thì ném lỗi gateway cuối cùng."""
+        """order: tên ngắn các model theo thứ tự ưu tiên. stick: số lần lỗi liên tiếp thì đổi model, riêng câu trả lời bị cắt vì quá dài thì hai lần là đổi. Hết giờ thì ném lỗi gateway cuối cùng."""
         order = [m for m in order if m in self.models] or list(self.models)
-        fails, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0.0, None
+        fails, strikes, limited, hung, long, spares, waited, last = 0, 0, 0, 0, 0, 0, 0.0, None
         while True:
             asked = time.monotonic()
             stamp = await self.pace.slot(deadline - 4)
@@ -190,7 +190,7 @@ class LLM:
                     raise asyncio.TimeoutError("hết thời gian")
                 raise last
             # đủ stick lần lỗi liên tiếp (không tính 429) thì đổi model
-            short = order[(fails // stick) % len(order)]
+            short = order[(strikes // stick) % len(order)]
             try:
                 r = await self.ask(min(CALL_TIMEOUTS[min(fails, 2)], left),
                     model=self.models[short], messages=messages, tools=tools, tool_choice=tool_choice,
@@ -207,18 +207,19 @@ class LLM:
                 text = str(e).lower()
                 if any(s in text for s in ("context", "maximum", "too long", "length", "token")):
                     raise ContextTooLong(str(e)[:300])
-                last, wait = e, 1.0
+                last, wait, step = e, 1.0, 1
                 if fails >= 3:
                     raise
             except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError):
                 raise
             except (openai.APIError, ValueError) as e:
-                last, wait = e, min(8.0, 1.0 * 1.6 ** fails)
+                last, wait, step = e, min(8.0, 1.0 * 1.6 ** fails), 1
                 if isinstance(e, openai.APITimeoutError):       # đang trả lời mà bị cắt vì quá dài thì không phải treo
                     slow = time.monotonic() - sent >= min(CALL_TIMEOUTS[min(fails, 2)], left) - 0.5
                     hung, long = hung + (not slow), long + slow
                     fails += self.backups       # cả hai request cùng lặng thì tính là hai lần lỗi
+                    step = max(1 + self.backups, stick // 2 if slow else 0)      # câu bị cắt tốn 45-60 giây nên hai lần là đổi model
             spares += self.backups
-            fails += 1
+            fails, strikes = fails + 1, strikes + step
             self.log(f"[llm] {short}: {type(last).__name__}: {str(last)[:160]} (lần {fails})")
             await asyncio.sleep(min(wait * random.uniform(0.7, 1.3), max(0.0, deadline - time.monotonic() - 4)))

@@ -33,6 +33,7 @@ Thêm dòng mới ở cuối mỗi bảng; không sửa dòng cũ. Run ID trỏ 
 | 26/12/2026 03:30 | `20261226-d1-h031` và `20261226-vi-du-h031` | `bc64b26`-dirty (harness 0.3.1) | 6 task ví dụ BTC, d1 lặp 3 | 3 (d1), 1 (5 task còn lại) | d1 2 / 3; 5 / 5 | – | – | d1 307k | d1 529 | 0 | Sửa E1 (quy tắc chuyển kỳ có hai chiều). Cả 3 lượt d1 đều nhận ra khoản chuyển kỳ; lượt sai do sát giờ (E7). 5 task còn lại không giảm |
 | 26/12/2026 04:40 | `20261226-bien-the-h031` | `8124bd0` (harness 0.3.1) | bien-the (4 task) | 1 | 4 / 4 | 100 | – | 638k | 520 | 0 | Cả 4 vẫn mất 480–556 s trên 600 s |
 | 26/12/2026 05:40 | `20261226-do-h032` | `8124bd0`-dirty (harness 0.3.2) | 6 bài dev hết giờ ở `b0003` (máy đội, 0.3.1) | 1 | GUI 1 / 2 (trước 0 / 2) | – | – | – | 470 | 2 bài chưa gọi finish (trước 5) | Chờ mẩu đầu 20 s: request bị cắt 74 → 17, có file kết quả 6/6 (trước 4/6). Nút thắt mới: hạn mức 53.300 token/phút của V Pro ở vòng 1, chờ nhịp 113–300 s mỗi bài (QD-007) |
+| 28/12/2026 | chưa ghi run ID | `e0232c3` (harness 0.3.9) | bien-the (4 task) | 3 | 11 / 12 | 92 | – | – | – | – | Ghi bù ngày 29/12 theo QD-015. A/B xen kẽ, 0.3.2 cùng lúc được 7/12; chờ nhịp ngang nhau (345 và 348 giây) |
 
 ## Lượt nộp
 

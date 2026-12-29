@@ -16,22 +16,23 @@ from pathlib import Path
 from harbor.agents.base import AgentCapabilities, BaseAgent
 from harbor.agents.terminus_2.terminus_2 import Terminus2
 
-from . import gui_helper, history, output_check, prompts
+from . import gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.11"
+VERSION = "0.3.12"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
-GUI_STICK = 4             # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2
+GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
 HALF_AT = 290             # task GUI: nhắc làm xong thao tác bắt buộc trước khi kiểm tra kỹ; task khác: nhắc ghi bản đầu tiên nếu chưa ghi gì
 MAX_STEPS = 90
 BUDGET = 40_000           # token đầu vào; V Pro và V Swift có ngữ cảnh 64K gồm cả câu trả lời
 MAX_OUT = 14_000          # ký tự kết quả mỗi lệnh
 HELPER = "/tmp/.vnpt_helper.py"
 PUT_HELPER = f"echo {base64.b64encode(gui_helper.CODE.encode()).decode()} | base64 -d > {HELPER}"
-GUARD_DIR, LEDGER = "/tmp/.vnpt_py", "/tmp/.vnpt_ghi"       # write_guard.py được Python trong container tự nạp qua PYTHONPATH
+GUARD_DIR, LEDGER = "/tmp/.vnpt_py", "/tmp/.vnpt_writes"       # write_guard.py được Python trong container tự nạp qua PYTHONPATH
 PUT_GUARD = (f"mkdir -p {GUARD_DIR}; echo {base64.b64encode(Path(__file__).with_name('write_guard.py').read_bytes()).decode()} "
              f"| base64 -d > {GUARD_DIR}/sitecustomize.py")
+WITH_GUARD = f"export PYTHONPATH={GUARD_DIR}${{PYTHONPATH:+:$PYTHONPATH}}"       # giữ PYTHONPATH sẵn có của image
 PACKAGES = "openpyxl pillow requests beautifulsoup4"      # ít gói, không biên dịch .pyc: đỡ ghi đĩa khi chạy song song
 WHEELS = Path(__file__).with_name("wheels")     # mang theo vì môi trường task của vòng 2 không có mạng (mục 6.2 tài liệu nộp bài)
 WHEELS_IN = "/tmp/.harness_wheels"
@@ -87,10 +88,13 @@ PROBE = re.compile(r"\bfind\s+(?:-\w+\s+)*/(?!app\b|tmp\b)|\bps\s+(?:aux|-e|-A)|
 HOST = re.compile(r"\b((?:[\w\-]+\.)+local|localhost|127\.0\.0\.1)\b")
 # Công cụ hoặc thư viện có thể kết nối mạng. Lệnh không có thứ nào ở đây thì địa chỉ lạ chỉ là chữ trong file, ví dụ khi sửa cấu hình.
 CLIENT = re.compile(
-    r"\b(?:curl|wget|getent|nslookup|telnet|openssl|psql|mysql|redis-cli|mongosh?|lynx|w3m|chromium|chrome|firefox|playwright|selenium|urlopen|open_connection|create_connection)\b"
+    r"\b(?:curl|wget|getent|nslookup|telnet|openssl|lynx|w3m|chromium|chrome|firefox|playwright|selenium|urlopen|open_connection|create_connection)\b"
     r"|/dev/(?:tcp|udp)/|\bfetch\(|\bsocket\.\w|\brequests\.\w|\burllib\d?\b|\bhttp\.client\b"
+    r"|\b(?:psql|mysql|redis-cli|mongosh?)(?=[\s\"'])"        # là lệnh; "mysql://" trong file cấu hình thì không
+    r"|\bgit\b[^\n;|&]*\s(?:clone|fetch|pull|push|ls-remote|submodule)\b|\b(?:pip3?|npm|pnpm|yarn)\s+(?:install|download|add|ci|i)\b"
+    r"|\brequire\(\s*[\"'](?:node:)?(?:https?|http2|net|tls|dgram|axios|undici|node-fetch|ws)[\"']|(?:__import__|import_module)\(\s*[\"'](?:requests|socket|httpx|aiohttp|urllib|http)\b"
     r"|(?:^|[\s;|&(`])(?:nc|ncat|socat|ssh|scp|sftp|rsync|ftp|dig|ping)\s"
-    r"|\b(?:import|from)\b[^\n]*\b(?:requests|socket|httpx|aiohttp|websockets?|smtplib|imaplib|poplib|ftplib|telnetlib|paramiko|psycopg2?|pymysql|redis|pymongo|sqlalchemy|xmlrpc)\b", re.M)
+    r"|\b(?:import|from)\b[^\n]*\b(?:requests|socket|httpx|aiohttp|websockets?|smtplib|imaplib|poplib|ftplib|telnetlib|paramiko|psycopg2?|pymysql|mysql|redis|pymongo|sqlalchemy|xmlrpc)\b", re.M)
 
 
 def out_of_scope(command, instruction, gui=None):
@@ -139,10 +143,11 @@ def snapshot(root="/app", snap=SNAPSHOT):
 def watched(command, root="/app", snap=SNAPSHOT):
     """Chạy command rồi in tên các tệp mới nằm ngoài thư mục kết quả và các file JSON kết quả có giá trị rỗng.
     Giữ nguyên mã thoát của command."""
+    notes = LEDGER + write_guard.NOTES
     return (f"(\n{command}\n)\nrc=$?; [ -f {snap} ] && find {root} -path {root}/output -prune -o -type f -print 2>/dev/null "
             f"| grep -vxFf {snap} | head -n 20 | sed 's/^/\\n{NEW}/'; "
             f"grep -rlE --include='*.json' {shlex.quote(BLANK_VALUE)} {root}/output 2>/dev/null | head -n 5 | sed 's/^/\\n{BLANK}/'; "
-            f"[ -f {LEDGER}.tin ] && sed 's/^/\\n{GUARD}/' {LEDGER}.tin && rm -f {LEDGER}.tin; exit $rc")
+            f"[ -f {notes} ] && sed 's/^/\\n{GUARD}/' {notes} && rm -f {notes}; exit $rc")
 
 
 def split_new(stdout, label=NEW):
@@ -159,16 +164,20 @@ def doubtful_write(command, out):
     return None
 
 
+def bullets(items):
+    return "\n".join("- " + x for x in items)
+
+
 def guard_notes(lines):
     """Lời nhắc từ các dòng mà write_guard để lại: đã ghi gì, lần gửi nào trùng nên không gửi, nội dung nào không dấu."""
-    kinds = {k: [x.split("\t", 1)[1] for x in lines if x.startswith(k + "\t")] for k in ("ghi", "lap", "khongdau")}
+    written, repeated, blocked = write_guard.parse_notes(lines).values()
     out = []
-    if kinds["lap"]:
-        out.append(prompts.REPEATED.format(n=len(kinds["lap"]), writes="\n".join("- " + x for x in kinds["lap"][:6])))
-    if kinds["khongdau"]:
-        out.append(prompts.UNACCENTED.format(writes="\n".join("- " + x for x in kinds["khongdau"][:3])))
-    if 0 < len(kinds["ghi"]) <= 4:        # script ghi hàng loạt thì đã tự in kết quả
-        out.append(prompts.WRITTEN.format(writes="\n".join("- " + x for x in kinds["ghi"])))
+    if repeated:
+        out.append(prompts.REPEATED.format(n=len(repeated), writes=bullets(repeated[:6])))
+    if blocked:
+        out.append(prompts.UNACCENTED.format(writes=bullets(blocked[:3])))
+    if 0 < len(written) <= 4:        # script ghi hàng loạt thì đã tự in kết quả
+        out.append(prompts.WRITTEN.format(writes=bullets(written)))
     return "\n".join(out)
 
 
@@ -237,30 +246,31 @@ class VnptAgent(BaseAgent):
     async def shell(self, env, command, timeout_sec=60):
         limit = int(max(3, min(180, float(timeout_sec or 60), self.deadline - time.monotonic() - 5)))
         self.commands += 1
-        extra = {"PYTHONPATH": GUARD_DIR, "HARNESS_SO_GHI": LEDGER, "HARNESS_LENH": str(self.commands)}
+        extra = {"HARNESS_LEDGER": LEDGER, "HARNESS_COMMAND": str(self.commands)}
         if re.search(r"không dấu", unicodedata.normalize("NFC", self.instruction), re.I):
-            extra["HARNESS_KHONG_DAU"] = "1"
+            extra["HARNESS_ALLOW_UNACCENTED"] = "1"
         if self.gui and "display" in self.gui:
             extra["DISPLAY"] = self.gui["display"]
-        r = await env.exec(watched(f"timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
+        r = await env.exec(watched(f"{WITH_GUARD}; timeout -k 3 {limit} bash -c {shlex.quote(command)}"), env=extra, timeout_sec=limit + 10)
         stdout, self.stray = split_new(r.stdout)
         stdout, self.blank = split_new(stdout, BLANK)
         stdout, wrote = split_new(stdout, GUARD)
         if re.search(r'null|rỗng|để trống|""', unicodedata.normalize("NFC", self.instruction), re.I):
             self.blank = []       # đề có nói tới giá trị rỗng: model tự quyết
         out = "\n".join(s.rstrip() for s in (stdout, r.stderr) if s and s.strip())
-        note = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
+        late = f"\n[quá {limit} giây, lệnh bị dừng]" if r.return_code in (124, 137) else ""
+        notes = self.reminders(command, out, wrote)
+        return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + late + "".join("\n" + x for x in notes)
+
+    def reminders(self, command, out, wrote):
+        """Các lời nhắc kèm sau kết quả một lệnh. Mỗi tệp thừa hay file có giá trị rỗng chỉ nhắc một lần."""
         fresh = [p for p in self.stray if p not in self.told]
         self.told.update(fresh)
-        note += "\n" + prompts.STRAY.format(files=", ".join(fresh)) if fresh else ""
         empty = [p for p in self.blank if (BLANK, p) not in self.told]
         self.told.update((BLANK, p) for p in empty)
-        note += "\n" + prompts.EMPTY.format(files=", ".join(empty)) if empty else ""
-        guard = guard_notes(wrote)
-        note += "\n" + guard if guard else ""
-        doubt = doubtful_write(command, out)
-        note += "\n" + doubt if doubt else ""
-        return clip(out or "(không có output)") + f"\n[exit {r.return_code}]" + note
+        notes = [prompts.STRAY.format(files=", ".join(fresh)) if fresh else None, prompts.EMPTY.format(files=", ".join(empty)) if empty else None,
+                 guard_notes(wrote), doubtful_write(command, out)]
+        return [x for x in notes if x]
 
     async def helper(self, env, req):
         arg = base64.b64encode(json.dumps(req).encode()).decode()
@@ -425,9 +435,9 @@ class VnptAgent(BaseAgent):
                         if self.blank:
                             out += "\n" + prompts.EMPTY.format(files=", ".join(self.blank))
                         if wrong:
-                            out += "\n" + prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))
+                            refused, out = refused + 1, out + "\n" + prompts.WRONG.format(problems=bullets(wrong))
                     elif refused < 2 and self.deadline - time.monotonic() > 30 and (wrong := await self.output_problems(environment)):
-                        refused, out = refused + 1, prompts.WRONG.format(problems="\n".join("- " + x for x in wrong))      # tối đa hai lần, phòng khi đề khác mẫu
+                        refused, out = refused + 1, prompts.WRONG.format(problems=bullets(wrong))      # tối đa hai lần, phòng khi đề khác mẫu
                     else:
                         out, done = "OK", True
                 else:

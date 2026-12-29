@@ -1,4 +1,5 @@
 """Prompt của harness. Chỉ chứa quy trình làm việc chung, không chứa đáp án hay dữ liệu của task nào."""
+import os
 
 SYSTEM = """Bạn là trợ lý văn phòng cẩn thận, tự làm trọn một nhiệm vụ trong container Linux bằng công cụ. Không có ai để hỏi lại.
 Bài được chấm theo TRẠNG THÁI bạn để lại (file trong /app/output, dữ liệu trên web app hoặc phần mềm), không theo lời bạn nói.
@@ -75,7 +76,9 @@ UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không
               'phần đã ghi xong sẽ không bị ghi trùng. Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
 WRITTEN = "[Harness] Đã ghi thật, script sau dùng lại kết quả này, không tạo lại:\n{writes}"
 WRONG = "[Harness] Đối chiếu file kết quả với đề bằng code, còn sai:\n{problems}\nSửa file rồi gọi finish lại. Nếu đề thật sự yêu cầu như hiện tại thì gọi finish lại luôn."
-ACT_FIRST = ("Nếu đề yêu cầu thao tác trên phần mềm hoặc web (bấm nút, lưu, gửi thư) mà còn việc chưa làm thì làm TRƯỚC, ngay lượt này, với những đối tượng đã đủ dữ kiện; "
+# HARNESS_ACT_FIRST=0 bỏ đoạn này, để đo riêng nó với GUI_STICK (QD-017)
+ACT_FIRST = "" if os.environ.get("HARNESS_ACT_FIRST") == "0" else (
+             "Nếu đề yêu cầu thao tác trên phần mềm hoặc web (bấm nút, lưu, gửi thư) mà còn việc chưa làm thì làm TRƯỚC, ngay lượt này, với những đối tượng đã đủ dữ kiện; "
              "form đã điền đúng thì bấm gửi luôn, không kiểm tra thêm, và không gửi lại việc đã ghi xong. ")
 HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay. " + ACT_FIRST + "Sau đó ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
 HALF = "[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây. Nếu đã đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), việc kiểm tra lại để sau cùng."

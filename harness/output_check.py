@@ -19,9 +19,11 @@ def paths(instruction):
 
 
 def template(instruction):
-    """Mẫu JSON trong đề, hoặc None nếu không có đúng một mẫu đọc được."""
+    """Mẫu JSON của file kết quả, hoặc None nếu đề không có đúng một khối JSON đọc được, hoặc dòng chữ ngay trước khối đó
+    không nêu file .json trong /app/output (khi ấy nó có thể là ví dụ gọi API hay dữ liệu đầu vào)."""
     found = []
-    for block in re.findall(r"```\w*\n(.*?)```", instruction, re.S):
+    for m in re.finditer(r"```\w*\n(.*?)```", instruction, re.S):
+        block, intro = m[1], instruction[:m.start()].rstrip().rsplit("\n", 1)[-1]
         text = re.sub(r'"(?:[^"\\]|\\.)*"|<[^<>\n]*>|,?\s*(?:\.\.\.|…)', lambda m: m[0] if m[0][0] == '"' else json.dumps(SLOT + m[0]) if m[0][0] == "<" else "", block)
         try:
             value = json.loads(text)
@@ -30,8 +32,8 @@ def template(instruction):
                 return None
             continue
         if isinstance(value, (dict, list)):
-            found.append(value)
-    return found[0] if len(found) == 1 else None
+            found.append((value, any(p.endswith(".json") for p in paths(intro))))
+    return found[0][0] if len(found) == 1 and found[0][1] else None
 
 
 def compare(want, got, at=""):
@@ -82,6 +84,7 @@ def problems(instruction, files):
             except ValueError as e:
                 out.append(f"{path} không phải JSON hợp lệ: {str(e)[:120]}")
                 continue
+            value = json.loads(unicodedata.normalize("NFC", json.dumps(value, ensure_ascii=False)))     # chuẩn hóa sau khi đọc, để gồm cả chữ viết dạng \uXXXX
             if want is not None and len(only) == 1:
                 out += [f"{path}: {x}" for x in dict.fromkeys(compare(want, value))][:8]
             if not re.search(r"(?i)không dấu", instruction) and any(map(unaccented, strings(value))):

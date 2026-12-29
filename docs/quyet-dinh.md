@@ -77,6 +77,21 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Đo 28/12 trên bien-the, A/B xen kẽ**: 0.3.9 11/12, 0.3.2 7/12, chờ nhịp ngang nhau (345 và 348 giây). Chặn thư không dấu kích hoạt 1 lượt và lượt đó đúng; chặn ghi trùng và kiểm file chưa kích hoạt. 5 lượt sai của 0.3.2 là E7 ×2, E10 ×2, E1 ×1, không lượt nào thuộc loại lỗi bản này chặn. Kết luận: không thấy gây hại, chưa chứng tỏ được tăng điểm nhiều
 - **Giới hạn**: chỉ thấy lần ghi qua thư viện `requests`; không thấy `curl`, `urllib` và thao tác trên màn hình. Đổi trạng thái A → B → A bằng cùng một nội dung thì lần thứ ba bị coi là trùng, model phải kèm `X-Gui-Lai`
 
+### QD-018 · 29/12 · Bản 0.3.12: sửa các lỗi tìm được khi review 0.3.9–0.3.11
+- **Trạng thái**: đã sửa trên 0.3.11, test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: review code 0.3.9–0.3.11, tái hiện offline, chưa thấy ở lượt chạy nào. Hai bản ghi chỉ khác dấu ("Hòa" và "Hoa") bị coi là trùng nên lần sau không được ghi; thư đủ dấu dạng NFD có thể bị chặn và khóa JSON dạng NFD bị báo sai; khối JSON ví dụ gọi API bị lấy làm mẫu file kết quả
+- **Quyết định / Kết quả**: Khi so trùng, harness chỉ bỏ qua khác biệt về hoa thường, khoảng trắng và dạng Unicode; khác dấu thì gửi thật. Khi kiểm chữ và khóa tiếng Việt, harness chuẩn hóa NFC trước. Khi đề có đúng một khối JSON, harness chỉ coi đó là mẫu nếu dòng chữ ngay trước khối nêu file `.json` trong `/app/output`
+- **Sửa thêm trong cùng bản**:
+  - Khi script đăng nhập lại bằng đúng nội dung cũ, harness coi là cùng một người dù cookie đổi. Lần ghi mà phản hồi có đặt cookie cũng được nhớ, trừ khi đó là lần đăng nhập
+  - Khi thư có tệp đính kèm, harness kiểm chữ không dấu ở các trường chữ của form. Thêm 13 âm tiết để nhận ra nhiều câu không dấu hơn
+  - Khi lệnh nhắc địa chỉ ngoài đề, `git clone`, `pip install`, `require("http")` và `__import__("requests")` cũng tính là kết nối mạng; `mysql://` trong file cấu hình thì không
+  - Lần kiểm đầu của `finish` cũng tính vào hai lần trả lại
+  - Khi câu trả lời bị cắt vì quá dài hai lần, bài GUI cũng đổi model (khoảng 105 giây, bản 0.3.11 là 225)
+  - `HARNESS_GUI_STICK=2` và `HARNESS_ACT_FIRST=0` tắt từng thay đổi của QD-017 để đo riêng
+- **Giữ lại dù QD-015 không nêu**: báo thừa khóa, kiểm chữ không dấu trong file JSON kết quả, và lời nhắc liệt kê những lần vừa ghi
+- **Kiểm offline**: chữ không dấu: 0/736 dòng tiếng Việt đủ dấu và 0/9.485 đoạn tiếng Anh bị báo nhầm; bỏ dấu 736 dòng đó thì bắt được 437. 40 đề từng đọc được mẫu (trong `dev`, task ví dụ và task của đội) vẫn đọc được đủ 40
+- **Giới hạn**: chuỗi ngắn không dấu không bị chặn trước khi gửi; nếu model gửi rồi sửa cho đủ dấu và gửi lại thì nay thành hai bản ghi. API trả 200 cho lần ghi thì không được nhớ, vì không phân biệt được với lệnh tìm kiếm; đăng nhập lấy token mới, form có mã CSRF, hoặc trang đổi cookie sau mỗi lần ghi thì lần gửi lại vẫn có thể lọt. Cùng tài khoản đổi chi nhánh rồi gửi đúng nội dung cũ thì bị coi là trùng, phải kèm `X-Gui-Lai`. Chưa phát lại được ca `mcDXdUa` vì máy này không có job cũ
+
 ### QD-016 · 28/12 · Bản 0.3.10: địa chỉ lạ chỉ bị chặn khi lệnh có thể kết nối mạng
 - **Trạng thái**: đã sửa trên 0.3.9, test offline đạt, đã chạy thử hai bài với model thật, chưa đo trên cả tập
 - **Bối cảnh**: Harness từ chối mọi lệnh chứa địa chỉ nội bộ mà đề không nêu, kể cả lệnh chỉ sửa file cấu hình có sẵn địa chỉ đó. Model phải ghép chuỗi `"127" + "." + ...` để lách, tốn bước. Có ở mọi batch từ `b0002` tới `b0005`
