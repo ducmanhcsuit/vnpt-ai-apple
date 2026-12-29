@@ -1,7 +1,7 @@
 """Giữ hội thoại dưới giới hạn ngữ cảnh: lược ảnh và kết quả công cụ cũ, không phá cặp tool_call và tool."""
 import json
 
-from .prompts import ELIDED, NOTED
+from .prompts import ELIDED, NOTED, WORKED
 
 
 def has_image(m):
@@ -13,17 +13,22 @@ def text_of(m):
     return c if isinstance(c, str) else "\n".join(p["text"] for p in c or [] if p.get("type") == "text")
 
 
-def keep_reading(messages, content, reasoning, limit=1500):
+def keep_reading(messages, content, reasoning, head=1000, tail=1500):
     """Nội dung của lượt trả lời sắp thêm vào hội thoại. Model đọc ảnh xong thường chỉ ghi nhận xét trong phần suy luận,
     phần này không được gửi lại, nên khi ảnh bị lược thì điều đã đọc mất theo. Lượt ngay sau view_image mà không tự ghi gì
-    thì giữ phần suy luận làm ghi chú; suy luận dài giữ đoạn đầu và đoạn kết luận. Bước màn hình đã có note riêng."""
+    thì giữ phần suy luận làm ghi chú; suy luận dài giữ đoạn đầu và đoạn kết luận. Bước màn hình đã có note riêng.
+
+    Lượt khác mà suy luận dài (từ tail ký tự) thường là đang tính toán: giữ đoạn kết luận. Không giữ thì lượt sau tính lại từ đầu,
+    vừa mất 15-40 giây vừa dễ sót dòng: có lượt chạy tính đúng ba lần liền rồi lần thứ tư, lúc ghi, lại ra số khác."""
     content, reasoning = content or "", (reasoning or "").strip()
     last = next((m for m in reversed(messages) if m["role"] == "assistant"), {})
     viewed = any(c["function"]["name"] == "view_image" for c in last.get("tool_calls") or [])
-    if not viewed or not reasoning or len(content.strip()) >= 40:
+    if not reasoning or len(content.strip()) >= 40 or not viewed and len(reasoning) < tail:
         return content
-    if len(reasoning) > limit:
-        reasoning = reasoning[:limit * 2 // 3] + " ...[lược]... " + reasoning[-limit // 3:]
+    if not viewed:
+        return (content + "\n" + WORKED + reasoning[-tail:]).strip()
+    if len(reasoning) > head + tail:
+        reasoning = reasoning[:head] + " ...[lược]... " + reasoning[-tail:]
     return (content + "\n" + NOTED + reasoning).strip()
 
 

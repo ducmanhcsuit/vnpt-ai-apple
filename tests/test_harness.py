@@ -332,8 +332,17 @@ async def main():
     ms = seen[-1]["messages"]; nói = [m["content"] for m in ms if m["role"] == "assistant"]; paired(ms)
     assert history.ELIDED in json.dumps(ms, ensure_ascii=False), "ảnh đầu phải bị lược"
     assert nói[0] == "" and "ngưỡng là 37 triệu" in nói[1] and nói[2].startswith("Tôi ghi") and "suy luận thừa" not in nói[2], nói
-    assert len(nói[3]) < 1700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh thì không thêm"
+    assert len(nói[3]) < 2700 and nói[3].endswith("CUỐI") and nói[4] == "", "ghi chú dài được cắt, giữ phần kết luận; lượt không xem ảnh và nghĩ ngắn thì không thêm"
     print("ok giữ ghi chú đọc ảnh")
+
+    # tính xong trong phần suy luận mà không viết ra thì lượt sau phải tính lại từ đầu: giữ đoạn kết luận, kể cả khi không xem ảnh
+    tính = "đọc từng dòng " * 300 + "Còn lại: MA-1 13 + 12 = 25"
+    _, _, seen, _ = await play([reply(None, ("run_shell", {"command": "ls"}), think=tính), reply("Đã ghi rõ: MA-1 còn 25, tổng 66 triệu, tạo đơn ngay", ("run_shell", {"command": "ls"}), think=tính),
+                                reply(None, ("run_shell", {"command": "ls"}), think="nghĩ ngắn"), reply(None, fin), reply(None, fin)])
+    nói = [m["content"] for m in seen[-1]["messages"] if m["role"] == "assistant"]
+    assert nói[0].endswith("13 + 12 = 25") and nói[0].startswith("[Đã tính") and len(nói[0]) < 1700, nói[0][:200]
+    assert nói[1] == "Đã ghi rõ: MA-1 còn 25, tổng 66 triệu, tạo đơn ngay" and nói[2] == "", nói
+    print("ok giữ kết quả đã tính")
 
     # Chạy thật mã trong container, thay lệnh hệ thống bằng lệnh giả ghi lại tham số
     box = Path(tempfile.mkdtemp()); (box / "h.py").write_text(gui_helper.CODE); logf = box / "log"

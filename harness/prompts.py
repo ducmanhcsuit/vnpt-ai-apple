@@ -86,3 +86,4 @@ HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có f
                "Ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, trong cùng lượt đó hoặc ngay lượt sau, rồi gọi finish.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
 NOTED = "[Ghi chú khi đọc ảnh] "
+WORKED = "[Đã tính ở lượt này, lượt sau dùng lại, chỉ tính lại khi có dữ kiện mới] ... "
