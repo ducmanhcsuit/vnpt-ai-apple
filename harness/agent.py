@@ -20,7 +20,7 @@ from harbor.agents.terminus_2.terminus_2 import Terminus2
 from . import coords, gui_helper, history, output_check, prompts, write_guard
 from .llm import INFRA, LLM, ContextTooLong
 
-VERSION = "0.3.24"
+VERSION = "0.3.25"
 TIME_LIMIT = float(os.environ.get("HARNESS_TIME_LIMIT", 570))   # task cho 600 giây, chừa phần dọn dẹp
 HURRY_AT = 110            # còn chừng này giây thì nhắc hoàn tất
 GUI_STICK = int(os.environ.get("HARNESS_GUI_STICK", 4))      # task GUI: số lần lỗi liên tiếp mới đổi model (hai đợt lặng, khoảng 50 giây); task khác: 2. Đặt biến bằng 2 để đo riêng (QD-017)
@@ -132,7 +132,7 @@ TABLE = re.compile(r"[\w\-]+\.csv\b")
 SHOWN = re.compile(r"\b(?:cat|head|tail|sed|less|more)\b|\bprint\(")
 CALC = re.compile(r"DictReader|csv\.reader|read_csv|\bawk\b|split\(\s*[\"'][,;]|sqlite|loadtxt")       # script có đọc bảng theo từng ô
 
-CODE = re.compile(r"\b[A-Z]{1,5}-?\d{3,}\b")       # mã đơn, mã phiếu, mã khách trên màn hình
+CODE = re.compile(r"\b[A-Z]{1,5}-?\d{3,}\b|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+")       # mã đơn, mã phiếu, mã khách, địa chỉ thư trên màn hình
 
 
 def as_list(v):
@@ -394,7 +394,7 @@ class VnptAgent(BaseAgent):
         step["extra"]["copy_tokens"] = spent
 
     async def misread(self, note, context, step):
-        """Mã được ghi chú lần đầu mà bản đọc độc lập của ảnh vừa xem không có, trong khi có mã gần giống model chưa ghi: nhiều khả năng đọc nhầm.
+        """Mã hoặc địa chỉ thư được ghi chú lần đầu mà bản đọc độc lập của ảnh vừa xem không có, trong khi có mã gần giống model chưa ghi: nhiều khả năng đọc nhầm.
         Đọc nhầm ở danh sách thì model mang mã sai đó tới tận file kết quả, dù các trang sau hiện mã đúng."""
         fresh = [c for c in dict.fromkeys(CODE.findall(note)) if c not in self.codes]
         self.codes.update(fresh)
@@ -404,7 +404,7 @@ class VnptAgent(BaseAgent):
         context.n_input_tokens, context.n_output_tokens = context.n_input_tokens + sum(r[1] for r in read), context.n_output_tokens + sum(r[2] for r in read)
         step["extra"]["copy_tokens"] = [sum(r[1] for r in read), sum(r[2] for r in read)]
         seen = set(CODE.findall("\n".join(r[0] or "" for r in read)))
-        near = {c: difflib.get_close_matches(c, [x for x in seen - self.codes if len(x) == len(c)], n=2, cutoff=0.75) for c in fresh if c not in seen}
+        near = {c: difflib.get_close_matches(c, [x for x in seen - self.codes if ("@" in x if "@" in c else len(x) == len(c))], n=2, cutoff=0.75) for c in fresh if c not in seen}
         pairs = [f"{c}: trên ảnh có {' và '.join(xs)}" for c, xs in near.items() if xs]
         return prompts.MISREAD.format(codes=bullets(pairs)) if pairs else None
 

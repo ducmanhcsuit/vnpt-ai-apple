@@ -392,6 +392,9 @@ async def main():
     assert await warned("mở danh sách", "có DH-41912, DH-44190 của KH-4139") == [False, False]
     assert await warned("DH-41910", "đơn DH-40000, HD-99871, thư M-12") == [False, False]        # chưa có ảnh; mã trong đề; mã không giống mã nào trên ảnh
     assert await warned("mở", "có DH-41910", copy=err(openai.RateLimitError, 429)) == [False, False]
+    mail = "M-601 ctv@binhthanh.vn\nM-602 ketoan@saoviet.vn"       # địa chỉ thư đọc rụng chữ thì khác độ dài vẫn báo
+    assert await warned("mở", "M-601 từ ctv@binhanh.vn", "gửi ctv@binhanh.vn", copy=mail) == [False, True, False]
+    assert await warned("mở", "M-601 từ ctv@binhthanh.vn, M-602 từ ketoan@saoviet.vn.", copy=mail) == [False, False]
     print("ok đối chiếu mã trên màn hình")
 
     # ảnh bị lược thì điều đã đọc vẫn còn: suy luận ngay sau khi xem ảnh được giữ làm ghi chú nếu model không tự ghi
