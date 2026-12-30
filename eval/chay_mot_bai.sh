@@ -11,6 +11,13 @@ pick=()
 for t in "$@"; do [ -d "$src/tasks/public/$t" ] || { echo "Không có task $t trong tasks/public."; exit 2; }; pick+=(-i "*$t"); done
 [ -f "$home/.env.team2" ] || { echo "Thiếu $home/.env.team2 (key 2)."; exit 2; }
 docker info >/dev/null 2>&1 || { echo "Docker chưa chạy. Mở Docker Desktop rồi thử lại."; exit 2; }
+# Đồng hồ WSL có lúc bị chỉnh cho chạy nhanh tới 8%, khi đó hạn giờ của bài ngắn đi mà không báo gì.
+/opt/vnpt-track2-venv/bin/python - <<'PY'
+import time
+a = time.monotonic(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW); time.sleep(2); b = time.monotonic(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW)
+fast = (b[0] - a[0]) / (b[1] - a[1]) - 1
+if abs(fast) > 0.01: print(f"CẢNH BÁO: đồng hồ WSL lệch nhịp {fast:+.1%}, bài sẽ bị cắt giờ sai. Đồng bộ lại giờ Windows rồi chạy lại.")
+PY
 mkdir -p $run; exec 9>$run.lock
 flock -n 9 || { echo "Đang có lượt chạy thủ công khác, chờ tới lượt…"; flock 9; }
 quiet=0 told=
