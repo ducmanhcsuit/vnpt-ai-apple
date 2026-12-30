@@ -77,6 +77,28 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Đo 28/12 trên bien-the, A/B xen kẽ**: 0.3.9 11/12, 0.3.2 7/12, chờ nhịp ngang nhau (345 và 348 giây). Chặn thư không dấu kích hoạt 1 lượt và lượt đó đúng; chặn ghi trùng và kiểm file chưa kích hoạt. 5 lượt sai của 0.3.2 là E7 ×2, E10 ×2, E1 ×1, không lượt nào thuộc loại lỗi bản này chặn. Kết luận: không thấy gây hại, chưa chứng tỏ được tăng điểm nhiều
 - **Giới hạn**: chỉ thấy lần ghi qua thư viện `requests`; không thấy `curl`, `urllib` và thao tác trên màn hình. Đổi trạng thái A → B → A bằng cùng một nội dung thì lần thứ ba bị coi là trùng, model phải kèm `X-Gui-Lai`
 
+### QD-019 · 29/12 · Bản 0.3.13: soát chữ không dấu trong cả script trước lần ghi đầu tiên
+- **Trạng thái**: đã sửa trên 0.3.12, test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: E2, tái hiện offline, chưa thấy ở lượt chạy nào. Script ghi xong một ghi chú ngắn không dấu (dưới 8 từ nên không bị chặn) rồi mới bị chặn ở thư dài; ghi chú đó không sửa được nữa, gửi lại đủ dấu thì thành hai bản ghi
+- **Quyết định / Kết quả**: Khi trong mã của script có câu tiếng Việt không dấu, harness dừng trước lần ghi đầu tiên của script đó. Mỗi câu chỉ dừng một lần: chạy lại nguyên script thì đi tiếp, vì câu đó có thể chỉ là dữ liệu đối chiếu; nếu nó thật sự được gửi thì vẫn bị chặn ở lần gửi đó. Bỏ qua chú thích, docstring, `print` và thông báo lỗi
+- **Sửa thêm trong cùng bản**: lời nhắc `UNACCENTED` không còn hứa phần đã ghi sẽ không bị ghi trùng, mà dặn giữ nguyên chữ hoặc bỏ khỏi script. `HARNESS_ACT_FIRST=0` dùng lại nguyên văn hai lời nhắc trước 0.3.11 (trước đó câu bị cụt nên nhánh đối chứng bị lệch)
+- **Giới hạn**: script chỉ có câu ngắn vẫn lọt; nội dung đọc từ file ngoài hoặc từ module tự viết thì chỉ được kiểm ở từng lần gửi; `curl` và thao tác trên màn hình không được kiểm
+
+### QD-018 · 29/12 · Bản 0.3.12: sửa các lỗi tìm được khi review 0.3.9–0.3.11
+- **Trạng thái**: đã sửa trên 0.3.11, test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: review code 0.3.9–0.3.11, tái hiện offline, chưa thấy ở lượt chạy nào. Hai bản ghi chỉ khác dấu ("Hòa" và "Hoa") bị coi là trùng nên lần sau không được ghi; thư đủ dấu dạng NFD có thể bị chặn và khóa JSON dạng NFD bị báo sai; khối JSON ví dụ gọi API bị lấy làm mẫu file kết quả
+- **Quyết định / Kết quả**: Khi so trùng, harness chỉ bỏ qua khác biệt về hoa thường, khoảng trắng và dạng Unicode; khác dấu thì gửi thật. Khi kiểm chữ và khóa tiếng Việt, harness chuẩn hóa NFC trước. Khi đề có đúng một khối JSON, harness chỉ coi đó là mẫu nếu dòng chữ ngay trước khối nêu file `.json` trong `/app/output`
+- **Sửa thêm trong cùng bản**:
+  - Khi script đăng nhập lại bằng đúng nội dung cũ, harness coi là cùng một người dù cookie đổi. Lần ghi mà phản hồi có đặt cookie cũng được nhớ, trừ khi đó là lần đăng nhập
+  - Khi thư có tệp đính kèm, harness kiểm chữ không dấu ở các trường chữ của form. Thêm 13 âm tiết để nhận ra nhiều câu không dấu hơn
+  - Khi lệnh nhắc địa chỉ ngoài đề, `git clone`, `pip install`, `require("http")` và `__import__("requests")` cũng tính là kết nối mạng; `mysql://` trong file cấu hình thì không
+  - Lần kiểm đầu của `finish` cũng tính vào hai lần trả lại
+  - Khi câu trả lời bị cắt vì quá dài hai lần, bài GUI cũng đổi model (khoảng 105 giây, bản 0.3.11 là 225)
+  - `HARNESS_GUI_STICK=2` và `HARNESS_ACT_FIRST=0` tắt từng thay đổi của QD-017 để đo riêng
+- **Giữ lại dù QD-015 không nêu**: báo thừa khóa, kiểm chữ không dấu trong file JSON kết quả, và lời nhắc liệt kê những lần vừa ghi
+- **Kiểm offline**: chữ không dấu: 0/736 dòng tiếng Việt đủ dấu và 0/9.485 đoạn tiếng Anh bị báo nhầm; bỏ dấu 736 dòng đó thì bắt được 437. 40 đề từng đọc được mẫu (trong `dev`, task ví dụ và task của đội) vẫn đọc được đủ 40
+- **Giới hạn**: chuỗi ngắn không dấu không bị chặn trước khi gửi; nếu model gửi rồi sửa cho đủ dấu và gửi lại thì nay thành hai bản ghi. API trả 200 cho lần ghi thì không được nhớ, vì không phân biệt được với lệnh tìm kiếm; đăng nhập lấy token mới, form có mã CSRF, hoặc trang đổi cookie sau mỗi lần ghi thì lần gửi lại vẫn có thể lọt. Cùng tài khoản đổi chi nhánh rồi gửi đúng nội dung cũ thì bị coi là trùng, phải kèm `X-Gui-Lai`. Chưa phát lại được ca `mcDXdUa` vì máy này không có job cũ
+
 ### QD-016 · 28/12 · Bản 0.3.10: địa chỉ lạ chỉ bị chặn khi lệnh có thể kết nối mạng
 - **Trạng thái**: đã sửa trên 0.3.9, test offline đạt, đã chạy thử hai bài với model thật, chưa đo trên cả tập
 - **Bối cảnh**: Harness từ chối mọi lệnh chứa địa chỉ nội bộ mà đề không nêu, kể cả lệnh chỉ sửa file cấu hình có sẵn địa chỉ đó. Model phải ghép chuỗi `"127" + "." + ...` để lách, tốn bước. Có ở mọi batch từ `b0002` tới `b0005`
@@ -114,3 +136,28 @@ Ghi mỗi lựa chọn thiết kế đã chốt **và** mỗi hướng đã th�
 - **Bối cảnh**: đo xen kẽ `bien-the` (`20261227-0243-bien-the-ab-h037-h032`): 0.3.7 được 7/12, 0.3.2 được 9/12. Hai lượt của 0.3.2 viết thư không dấu (E2), một trong đó còn tạo bản ghi thử (E1); 0.3.7 không gặp lỗi nào trong hai lỗi này
 - **Quyết định / Kết quả**: Khi viết nội dung tiếng Việt, harness viết đủ dấu và chép nguyên văn mẫu câu của đề. Khi dữ liệu có nhiều múi giờ, harness đổi bằng độ lệch cố định. Khi cần biết form, harness chỉ mở trang để đọc, không tạo bản ghi thử. Bỏ khỏi bản này các phần khác của 0.3.5, 0.3.6, 0.3.7: lời hỏi lại khi chưa thao tác, yêu cầu đối chiếu script với quy tắc, chống gửi trùng khi `curl -X POST -L`, dải tên tệp dưới ảnh, ghi chú đọc ảnh dài
 - **Lý do**: chênh 2 lượt trên 12 chưa đủ kết luận 0.3.7 kém hơn, nhưng không có dấu hiệu tốt hơn, trong khi model viết nhiều hơn 19%. Phần đã bỏ chỉ thêm lại khi đo riêng thấy có lợi
+
+### QD-017 · 28/12 · Bản 0.3.11: sắp hết giờ thì thao tác trước, bài GUI gọi lại V Pro lâu hơn mới đổi model
+- **Trạng thái**: đã sửa trên `main` (0.3.10 cộng ba quy tắc của 0.3.8), test offline đạt, CHƯA đo trên gateway
+- **Bối cảnh**: E7, `b0004`: ba bài hết giờ khi đã biết đáp án đủ hoặc gần đủ nhưng chưa bấm nút hay gửi thư, trong khi lời nhắc cuối giờ chỉ bảo ghi file. V Swift làm thay ở bài GUI bấm trượt và gõ nhầm ô
+- **Quyết định / Kết quả**: (1) Khi sắp hết giờ mà đề yêu cầu thao tác, harness nhắc thao tác trước, rồi ghi file, rồi finish (`prompts.py`). (2) Khi bài làm qua màn hình, harness gọi lại V Pro và chỉ đổi model sau 4 lần lỗi liên tiếp, trước là 2 (`GUI_STICK`). Phải đo riêng từng thay đổi
+- **Lý do**: không gán model theo tên bài vì Private Test có bài mới, và trái luật cứng 1. Không bỏ hẳn dự phòng vì vòng 2 BTC không chạy lại lượt hỏng do gateway. Đổi model không phải nguyên nhân chính của hết giờ: trên `dev`, `b0005` không đổi lần nào mà 15 bài không gọi finish, `b0004` có 51 bước đổi và 9 bài
+- **Giới hạn**: nếu V Pro treo thật thì bài GUI mất thêm khoảng 25 giây trước khi có model dự phòng
+
+### QD-020 · 29/12 · Chưa áp dụng `docs/VNPT_HITL/B-gui.patch`
+- **Trạng thái**: chưa áp dụng, chỉ xem lại nếu lỗi còn tái hiện trên bản dự định nộp
+- **Bối cảnh**: patch nhắm lỗi "form đã đúng mà chỉ xem lại tới hết giờ". Soát 12 lượt của ba bài GUI dev (`b0002` đến `b0005`): 4 đúng, 8 sai, không lượt nào ghi trùng; chỉ 1/8 lượt sai khớp rõ lỗi này (`eval/runs/hitl/review-b0002-b0005.md`, nhãn do Claude đề xuất, chờ người xác nhận)
+- **Lý do**: 0.3.11 đã có lời nhắc "form đã điền đúng thì bấm gửi luôn" mà chưa được đo; thêm một câu cùng ý sẽ không tách được tác dụng
+- **Sửa kèm**: `review_dev.py` báo "CHƯA RÕ" với mọi log thật vì không hiểu dòng kết thúc `_end` của `db_diff.jsonl`
+
+### QD-021 · 29/12 · Bản 0.3.14: một model bị 429 kéo dài thì tạm chuyển sang model khác
+- **Trạng thái**: test offline đạt, cơ chế đổi model đã chạy trên gateway thật, CHƯA đo khi V Pro hoạt động
+- **Bối cảnh**: E7. Ngày 29/12 V Pro trả 429 liên tục cả với một câu "hi", V Swift và V Flash vẫn trả lời; 0.3.13 chờ V Pro mãi, 7 phút không có bước nào (`hitl-a1`, đã dừng). Tài liệu API mục 3.8 chia hạn mức theo từng model
+- **Quyết định / Kết quả**: Khi một model bị 429 từ 3 lần liên tiếp trong ít nhất 40 giây, harness cho model đó nghỉ 120 giây và dùng model kế tiếp, hết hạn thì thử lại. `hitl-a2-h0314`: 37 đến 39 bước mỗi bài thay vì 0, nhưng 0/3 bài GUI đúng (xem QD-022)
+- **Giới hạn**: nếu cả ba model chung một hạn mức thì đổi model không giúp gì, chỉ tốn vài request
+
+### QD-022 · 29/12 · Bản 0.3.15: V Swift và V Flash dùng tọa độ thang 0 đến 1000
+- **Trạng thái**: test offline đạt, đã thử trên ảnh tự tạo, CHƯA đo trên task
+- **Bối cảnh**: hai model dự phòng luôn bấm trượt ở bài GUI. Thử trên ảnh có nút ở vị trí biết trước: hiểu là pixel trúng 0/11, hiểu là thang 0 đến 1000 trúng 11/11. Nếu hội thoại có sẵn tọa độ pixel thì hai model lẫn hai thang
+- **Quyết định / Kết quả**: Khi gửi cho model dùng thang 0 đến 1000, harness đổi tọa độ trong hội thoại và mô tả công cụ sang thang đó, rồi đổi câu trả lời về pixel (`harness/coords.py`). Trúng 11/12 khi hội thoại có sẵn tọa độ. V Pro không bị ảnh hưởng
+- **Giới hạn**: ảnh nhỏ trong `view_image` chưa từng xem toàn cảnh thì không đổi được vì chưa biết cỡ ảnh

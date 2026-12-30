@@ -1,5 +1,22 @@
 # Tiến độ (cập nhật 29/12/2026)
 
+## Harness 0.3.15: đổi model khi 429 kéo dài, sửa tọa độ của model dự phòng, CHƯA commit (29/12/2026)
+
+Xem QD-020, QD-021, QD-022 trong [quyet-dinh.md](quyet-dinh.md). V Pro bị 429 từ khoảng 14:55 ngày 29/12. Việc tiếp theo khi V Pro chạy lại: ba bài GUI dev bằng 0.3.15, rồi batch `b0007` đủ 100 bài với `-n 1`.
+
+`nop-bai/dong-goi.sh` đã chạy hết trên Linux (trước đó báo hỏng oan do thứ tự `sort`), gói thử dựng từ 0.3.13. Còn thiếu cho 31/12: `bao_cao_ky_thuat.pdf` với thông tin đội, đóng gói lại từ bản chốt.
+
+## Harness 0.3.13: soát chữ không dấu trong cả script trước lần ghi đầu, test offline đạt, CHƯA đo trên gateway (29/12/2026)
+
+Xem QD-019 trong [quyet-dinh.md](quyet-dinh.md). Các việc đo còn nợ của 0.3.12 dưới đây nay làm trên bản này.
+
+## Harness 0.3.12: sửa các lỗi tìm được khi review 0.3.9–0.3.11, test offline đạt, CHƯA đo trên gateway (29/12/2026)
+
+Xem QD-018 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: phát lại ca `mcDXdUa` trên máy có job cũ, rồi đo xen kẽ trên `dev` với `HARNESS_GUI_STICK=2` và với `HARNESS_ACT_FIRST=0` để tách hai thay đổi của QD-017, sau đó mới đo `holdout`.
+
+## Harness 0.3.11: hai sửa đổi cho E7, test offline đạt, CHƯA đo trên gateway (28/12/2026)
+
+Xem QD-017 trong [quyet-dinh.md](quyet-dinh.md). Việc tiếp theo: đo xen kẽ từng thay đổi với bản trước trên các bài GUI của `dev`, mỗi bên ít nhất 3 lượt, rồi `dev` và `holdout`.
 ## Harness 0.3.17: đã đo, đề nghị dùng cho `b0007` (29/12/2026)
 
 Nhánh `harness-0.3.16`: `1ca8963` là bản 0.3.16 (ghép `harness-0.3.15` của máy Linux), `e01471e` là bản 0.3.17 (thêm ba phần của QD-025). Chưa push. Từ đây không thêm tính năng.

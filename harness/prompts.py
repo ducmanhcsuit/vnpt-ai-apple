@@ -1,4 +1,5 @@
 """Prompt của harness. Chỉ chứa quy trình làm việc chung, không chứa đáp án hay dữ liệu của task nào."""
+import os
 
 SYSTEM = """Bạn là trợ lý văn phòng cẩn thận, tự làm trọn một nhiệm vụ trong container Linux bằng công cụ. Không có ai để hỏi lại.
 Bài được chấm theo TRẠNG THÁI bạn để lại (file trong /app/output, dữ liệu trên web app hoặc phần mềm), không theo lời bạn nói.
@@ -71,16 +72,46 @@ DOUBTFUL = ("[Harness] 401 sau khi POST bằng requests KHÔNG chứng tỏ là 
             "Trước khi gửi lại, hãy xem lại trạng thái thật trên trang (danh sách, thư đã gửi) và chỉ làm phần còn thiếu.")
 REPEATED = ("[Harness] {n} lần gửi dưới đây trùng với lần đã ghi thành công ở lệnh trước, nên KHÔNG gửi lại mà trả về kết quả cũ. Dùng tiếp mã cũ:\n{writes}\n"
             'Chỉ khi thật sự cần ghi thêm một lần nữa mới gửi kèm headers={{"X-Gui-Lai": "1"}}.')
-UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không dấu:\n{writes}\nViết lại đủ dấu, chép nguyên văn dòng mẫu của đề, rồi chạy lại script; "
-              'phần đã ghi xong sẽ không bị ghi trùng. Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
+UNACCENTED = ("[Harness] CHƯA gửi vì nội dung tiếng Việt viết không dấu:\n{writes}\nViết lại đủ dấu nội dung bị chặn, chép nguyên văn dòng mẫu của đề, rồi chạy lại script. "
+              "Phần đã ghi xong thì bỏ khỏi script hoặc giữ nguyên từng chữ, kể cả chỗ không dấu: sửa chữ ở đó sẽ tạo thêm bản ghi. "
+              'Nếu phải gửi đúng nguyên văn không dấu thì kèm headers={{"X-Gui-Lai": "1"}}.')
 WRITTEN = "[Harness] Đã ghi thật, script sau dùng lại kết quả này, không tạo lại:\n{writes}"
 WRONG = "[Harness] Đối chiếu file kết quả với đề bằng code, còn sai:\n{problems}\nSửa file rồi gọi finish lại. Nếu đề thật sự yêu cầu như hiện tại thì gọi finish lại luôn."
-HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
+ACT_FIRST = ("Nếu đề yêu cầu thao tác trên phần mềm hoặc web (bấm nút, lưu, gửi thư) mà còn việc chưa làm thì làm TRƯỚC, ngay lượt này, với những đối tượng đã đủ dữ kiện; "
+             "form đã điền đúng thì bấm gửi luôn, không kiểm tra thêm, và không gửi lại việc đã ghi xong. ")
+HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay. " + ACT_FIRST + "Sau đó ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
 HALF = "[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây. Nếu đã đủ dữ kiện thì thực hiện ngay các thao tác đề yêu cầu (bấm nút, gửi thư, ghi file), việc kiểm tra lại để sau cùng."
 DRAFT = ("[Harness] Đã dùng một nửa thời gian, còn khoảng {left} giây, mà /app/output CHƯA có file nào. Ngừng đọc thêm tài liệu phụ và ngừng xử lý lại ảnh. "
          "Chốt từ những gì đã biết và ghi bản đầu tiên của kết quả ngay trong một hai lượt tới, đúng tên file và định dạng đề yêu cầu. "
          "Thao tác không hoàn tác được trên phần mềm thì làm trước với những đối tượng đã đủ dữ kiện. Sau đó mới xem tiếp chỗ còn thiếu và sửa lại.")
-HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
-               "đúng tên file và định dạng, rồi gọi finish.")
+HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa. " + ACT_FIRST +
+               "Ghi kết quả đầy đủ nhất từ những gì đã biết, đúng tên file và định dạng, trong cùng lượt đó hoặc ngay lượt sau, rồi gọi finish.")
+if os.environ.get("HARNESS_ACT_FIRST") == "0":      # dùng lại nguyên văn hai lời nhắc trước 0.3.11, để đo riêng ACT_FIRST với GUI_STICK (QD-017)
+    HURRY = "[Harness] Còn khoảng {left} giây. Hãy hoàn tất ngay: ghi kết quả đầy đủ nhất hiện có đúng định dạng, rồi gọi finish."
+    HURRY_EMPTY = ("[Harness] Còn khoảng {left} giây mà /app/output CHƯA có file nào. Không đọc thêm gì nữa: ngay lượt này ghi kết quả đầy đủ nhất từ những gì đã biết, "
+                   "đúng tên file và định dạng, rồi gọi finish.")
+NOT_ACTED = ("[Harness] CHƯA kết thúc: chưa thấy lần ghi nào lên phần mềm hoặc web mà đề nêu, và còn khoảng {left} giây, đủ cho một hai lượt nữa. "
+             "Nếu đề yêu cầu tạo, sửa, duyệt, đóng hay gửi thì làm NGAY lượt này, gộp mọi đối tượng đã đủ dữ kiện vào một script, đừng đọc hay kiểm tra thêm. "
+             "Nếu đề chỉ cần đọc, hoặc mọi việc đã làm xong, thì gọi finish lại luôn.")
+NOT_ACTED_GUI = ("[Harness] CHƯA kết thúc: còn khoảng {left} giây, đủ cho một hai lượt nữa. So danh sách việc đề yêu cầu với những nút bạn đã bấm và thấy lưu thành công. "
+                 "Còn đối tượng nào đã kết luận mà chưa bấm thì làm NGAY lượt này, không gửi lại việc đã xong. Nếu mọi việc đã xong thì gọi finish lại luôn.")
+COPY = ("Chép lại nguyên văn mọi chữ trong ảnh, mỗi dòng một dòng, đúng từng dấu tiếng Việt và từng chữ số. Chép theo nét nhìn thấy, không sửa cho hợp nghĩa. "
+        "Chữ nào không chắc thì ghi các khả năng trong ngoặc vuông. Ảnh không có chữ thì chỉ trả lời: KHÔNG CÓ CHỮ.")
+COPIED = ("[Bản chép độc lập của một model khác, chỉ để đối chiếu CHỮ và DẤU, có thể sai vài chữ. Chữ số đã che bằng #, bạn tự đọc từ ảnh]\n{text}\n"
+          "[Hết bản chép. Họ tên, từ nào khác với điều bạn đọc thì phóng to đúng chỗ đó rồi mới chốt.]")
+CODES = ("Liệt kê mọi mã (chữ in hoa kèm số, như mã đơn, mã phiếu, mã khách, kể cả mã nằm giữa câu) và mọi địa chỉ thư điện tử nhìn thấy trong ảnh, mỗi dòng một mục, đúng từng chữ, từng số, không thêm gì khác. "
+         "Không có mục nào thì chỉ trả lời: KHÔNG CÓ CHỮ.")
+MISREAD = ("[Harness] Có thể bạn vừa đọc nhầm trên màn hình trước. Điều bạn ghi không có trong bản đọc độc lập của ảnh đó:\n{codes}\n"
+           "Phóng to đúng dòng đó để chốt, rồi dùng đúng bản đó ở mọi bước sau và trong file kết quả.")
+STALE = ("[Harness] Script vừa hỏng nên {files} vẫn là bản cũ, chưa có kết quả mới. Sửa lỗi rồi chạy lại cho tới khi ghi xong; "
+         "sửa trên script đã có, không gõ lại kết quả từ trí nhớ.")
+STILL_STALE = "[Harness] {files} chưa được ghi lại kể từ lần script hỏng gần nhất. Mở ra xem có đúng là kết quả cuối cùng không."
+TABLE = ("[Harness] {files}: nếu kết quả phải lọc, tra theo thứ tự ưu tiên hay cộng trừ từ bảng này thì để script đọc thẳng tệp, in từng dòng được giữ hay bỏ, "
+         "rồi lấy kết quả từ chính script đó. Không nhẩm, không gõ lại từ trí nhớ.")
+TYPED = ("[Harness] Vừa ghi kết quả mà chưa script nào đọc {files} theo từng ô. Nếu kết quả có dùng bảng này thì viết script đọc thẳng tệp, áp đúng quy tắc của đề, "
+         "so với kết quả vừa ghi và sửa chỗ khác nhau. Không dùng tới thì bỏ qua.")
+PENDING = ("[Harness] CHƯA kết thúc: bạn khai còn việc chưa xong và còn khoảng {left} giây:\n{items}\nLàm NGAY những việc đã đủ dữ kiện, không gửi lại việc đã xong, rồi gọi finish. "
+           "Việc nào thật sự không làm được thì bỏ qua và gọi finish lại.")
 ELIDED = "[Kết quả cũ đã được lược bớt. Cần thì đọc lại.]"
 NOTED = "[Ghi chú khi đọc ảnh] "
+WORKED = "[Đã tính ở lượt này, lượt sau dùng lại, chỉ tính lại khi có dữ kiện mới] ... "

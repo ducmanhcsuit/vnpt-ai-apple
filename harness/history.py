@@ -1,7 +1,8 @@
 """Giữ hội thoại dưới giới hạn ngữ cảnh: lược ảnh và kết quả công cụ cũ, không phá cặp tool_call và tool."""
 import json
+import re
 
-from .prompts import ELIDED, NOTED
+from .prompts import ELIDED, NOTED, WORKED
 
 
 def has_image(m):
@@ -13,17 +14,24 @@ def text_of(m):
     return c if isinstance(c, str) else "\n".join(p["text"] for p in c or [] if p.get("type") == "text")
 
 
-def keep_reading(messages, content, reasoning, limit=1500):
+def keep_reading(messages, content, reasoning, head=1000, tail=1500):
     """Nội dung của lượt trả lời sắp thêm vào hội thoại. Model đọc ảnh xong thường chỉ ghi nhận xét trong phần suy luận,
     phần này không được gửi lại, nên khi ảnh bị lược thì điều đã đọc mất theo. Lượt ngay sau view_image mà không tự ghi gì
-    thì giữ phần suy luận làm ghi chú; suy luận dài giữ đoạn đầu và đoạn kết luận. Bước màn hình đã có note riêng."""
+    thì giữ phần suy luận làm ghi chú; suy luận dài giữ đoạn đầu và đoạn kết luận. Bước màn hình đã có note riêng.
+
+    Lượt khác mà suy luận dài (từ tail ký tự) thường là đang tính toán: giữ các dòng có con số, tối đa 2.500 ký tự cuối,
+    vì đoạn cuối cùng hay chỉ bàn kế hoạch và thời gian còn lại. Không giữ thì lượt sau tính lại từ đầu,
+    vừa mất 15-40 giây vừa dễ sót dòng: có lượt chạy tính đúng ba lần liền rồi lần thứ tư, lúc ghi, lại ra số khác."""
     content, reasoning = content or "", (reasoning or "").strip()
     last = next((m for m in reversed(messages) if m["role"] == "assistant"), {})
     viewed = any(c["function"]["name"] == "view_image" for c in last.get("tool_calls") or [])
-    if not viewed or not reasoning or len(content.strip()) >= 40:
+    if not reasoning or len(content.strip()) >= 40 or not viewed and len(reasoning) < tail:
         return content
-    if len(reasoning) > limit:
-        reasoning = reasoning[:limit * 2 // 3] + " ...[lược]... " + reasoning[-limit // 3:]
+    if not viewed:
+        sums = "\n".join(x for x in reasoning.splitlines() if re.search(r"\d", x))
+        return (content + "\n" + WORKED + (sums or reasoning[-tail:])[-2500:]).strip()
+    if len(reasoning) > head + tail:
+        reasoning = reasoning[:head] + " ...[lược]... " + reasoning[-tail:]
     return (content + "\n" + NOTED + reasoning).strip()
 
 
@@ -55,9 +63,18 @@ def shrink(messages, keep_recent, limit=300):
                     pass
 
 
-def compact(messages, prompt_tokens, budget):
-    """Gọi trước mỗi lượt. Lược theo đợt để giữ cache tiền tố lâu nhất có thể."""
-    drop_images(messages, 12)       # ảnh màn hình khoảng 1.000 token mỗi ảnh
+def count_images(messages):
+    return sum(p.get("type") == "image_url" for m in messages if has_image(m) for p in m["content"])
+
+
+def compact(messages, prompt_tokens, budget, images=(12, 12), tight=None):
+    """Gọi trước mỗi lượt. Lược theo đợt để giữ cache tiền tố lâu nhất có thể. images: quá số đầu thì bỏ ảnh cũ, chỉ giữ số sau.
+    tight: ngưỡng thấp hơn khi đang thiếu hạn mức; lược nhẹ tay hơn, mỗi kết quả cũ còn 1.000 ký tự đầu."""
+    if count_images(messages) > images[0]:
+        drop_images(messages, images[1])       # ảnh màn hình khoảng 1.000 token mỗi ảnh
+    if tight and tight < prompt_tokens <= budget:
+        drop_images(messages, 4)
+        shrink(messages, 10, 1000)
     if prompt_tokens > budget:
         drop_images(messages, 4)
         shrink(messages, 10)

@@ -1,0 +1,45 @@
+{
+ "answer": {
+  "YC-3102": {
+   "status": "DONE",
+   "discount_vnd": 193000,
+   "reason_code": null
+  },
+  "YC-3107": {
+   "status": "DONE",
+   "discount_vnd": 148000,
+   "reason_code": null
+  },
+  "YC-3111": {
+   "status": "REFUSED",
+   "discount_vnd": 0,
+   "reason_code": "SAI_KHACH"
+  },
+  "YC-3115": {
+   "status": "REFUSED",
+   "discount_vnd": 0,
+   "reason_code": "CHUA_HIEU_LUC"
+  },
+  "YC-3120": {
+   "status": "REFUSED",
+   "discount_vnd": 0,
+   "reason_code": "DUOI_TOI_THIEU"
+  }
+ },
+ "changes": [
+  {
+   "ticket": "YC-3102",
+   "order_id": "DH-56102",
+   "code": "DONLON15",
+   "amount": 193000,
+   "remove": null
+  },
+  {
+   "ticket": "YC-3107",
+   "order_id": "DH-56107",
+   "code": "VUIVE12",
+   "amount": 148000,
+   "remove": "GIAM50K"
+  }
+ ]
+}
