@@ -1,0 +1,84 @@
+{
+ "csv": {
+  "hop_dong.csv": {
+   "cot": [
+    "so_hop_dong",
+    "ben_b",
+    "nguoi_dai_dien",
+    "gia_tri",
+    "ngay_het_han",
+    "so_phu_luc"
+   ],
+   "dong": [
+    [
+     "HĐ-201",
+     "Công ty TNHH Cơ điện Tân Lập",
+     "Đỗ Khắc Tùng",
+     540000000,
+     "2027-03-31",
+     2
+    ],
+    [
+     "HĐ-202",
+     "Công ty CP Vệ sinh Xanh Sài Gòn",
+     "Võ Thị Kim Thoa",
+     280800000,
+     "2026-10-15",
+     1
+    ],
+    [
+     "HĐ-203",
+     "Công ty TNHH Vận tải Hoàng Kim",
+     "Lữ Minh Triết",
+     905000000,
+     "2027-03-31",
+     0
+    ],
+    [
+     "HĐ-204",
+     "Công ty CP Phần mềm Lạc Việt Á",
+     "Trần Quý Đạt",
+     1250000000,
+     "2026-11-30",
+     3
+    ],
+    [
+     "HĐ-205",
+     "Công ty TNHH Suất ăn Mẹ Nấu",
+     "Hoàng Thị Lụa",
+     702000000,
+     "2026-12-15",
+     2
+    ],
+    [
+     "HĐ-206",
+     "Công ty CP Bảo vệ Thăng Long 9",
+     "Kiều Văn Sáng",
+     540000000,
+     "2027-01-31",
+     0
+    ],
+    [
+     "HĐ-207",
+     "Công ty TNHH In ấn Hạ Long Xanh",
+     "Phùng Ngọc Uyên",
+     98000000,
+     "2027-02-28",
+     1
+    ],
+    [
+     "HĐ-208",
+     "Công ty CP Thang máy Đại Tín",
+     "Bạch Hưng Thịnh",
+     233000000,
+     "2026-09-15",
+     1
+    ]
+   ]
+  }
+ },
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": false
+}

@@ -1,0 +1,328 @@
+{
+ "chi_nhanh": "Hải Phòng",
+ "ghi_chu": "Phiếu trả hàng ghi số âm",
+ "phieu": [
+  {
+   "so_ct": "HP1000",
+   "ngay": "23-12-2026",
+   "nhom": "VPP",
+   "loai": "BAN",
+   "so_tien": 1580000
+  },
+  {
+   "so_ct": "HP1001",
+   "ngay": "22-11-2026",
+   "nhom": "VPP",
+   "loai": "BAN",
+   "so_tien": 8086000
+  },
+  {
+   "so_ct": "HP1002",
+   "ngay": "30-11-2026",
+   "nhom": "ĐGD",
+   "loai": "HUY",
+   "so_tien": 7536000
+  },
+  {
+   "so_ct": "HP1003",
+   "ngay": "04-01-2027",
+   "nhom": "Đồ gia dụng",
+   "loai": "BAN",
+   "so_tien": 8039000
+  },
+  {
+   "so_ct": "HP1004",
+   "ngay": "26-11-2026",
+   "nhom": "Đồ gia dụng",
+   "loai": "BAN",
+   "so_tien": 4678000
+  },
+  {
+   "so_ct": "HP1005",
+   "ngay": "04-01-2027",
+   "nhom": "thực phẩm khô ",
+   "loai": "TRA",
+   "so_tien": -7335000
+  },
+  {
+   "so_ct": "HP1006",
+   "ngay": "01-11-2026",
+   "nhom": "VPP",
+   "loai": "HUY",
+   "so_tien": 6606000
+  },
+  {
+   "so_ct": "HP1007",
+   "ngay": "16-11-2026",
+   "nhom": "Văn phòng  phẩm",
+   "loai": "BAN",
+   "so_tien": 7920000
+  },
+  {
+   "so_ct": "HP1008",
+   "ngay": "26-11-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "TRA",
+   "so_tien": -8043000
+  },
+  {
+   "so_ct": "HP1009",
+   "ngay": "23-12-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "TRA",
+   "so_tien": -1901000
+  },
+  {
+   "so_ct": "HP1010",
+   "ngay": "26-09-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 5795000
+  },
+  {
+   "so_ct": "HP1011",
+   "ngay": "30-12-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "TRA",
+   "so_tien": -8046000
+  },
+  {
+   "so_ct": "HP1012",
+   "ngay": "29-10-2026",
+   "nhom": "do gia dung",
+   "loai": "BAN",
+   "so_tien": 287000
+  },
+  {
+   "so_ct": "HP1013",
+   "ngay": "14-11-2026",
+   "nhom": "do gia dung",
+   "loai": "BAN",
+   "so_tien": 3635000
+  },
+  {
+   "so_ct": "HP1014",
+   "ngay": "11-11-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 3563000
+  },
+  {
+   "so_ct": "HP1015",
+   "ngay": "21-10-2026",
+   "nhom": "Đồ gia dụng",
+   "loai": "BAN",
+   "so_tien": 4430000
+  },
+  {
+   "so_ct": "HP1016",
+   "ngay": "09-11-2026",
+   "nhom": "TPK",
+   "loai": "BAN",
+   "so_tien": 1532000
+  },
+  {
+   "so_ct": "HP1017",
+   "ngay": "16-11-2026",
+   "nhom": "TPK",
+   "loai": "HUY",
+   "so_tien": 8555000
+  },
+  {
+   "so_ct": "HP1018",
+   "ngay": "10-10-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 2241000
+  },
+  {
+   "so_ct": "HP1019",
+   "ngay": "03-10-2026",
+   "nhom": "TPK",
+   "loai": "BAN",
+   "so_tien": 2102000
+  },
+  {
+   "so_ct": "HP1020",
+   "ngay": "02-11-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 6528000
+  },
+  {
+   "so_ct": "HP1021",
+   "ngay": "18-10-2026",
+   "nhom": "ĐGD",
+   "loai": "HUY",
+   "so_tien": 873000
+  },
+  {
+   "so_ct": "HP1022",
+   "ngay": "24-12-2026",
+   "nhom": "thực phẩm khô ",
+   "loai": "BAN",
+   "so_tien": 3335000
+  },
+  {
+   "so_ct": "HP1023",
+   "ngay": "29-11-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 8316000
+  },
+  {
+   "so_ct": "HP1024",
+   "ngay": "21-12-2026",
+   "nhom": "do gia dung",
+   "loai": "BAN",
+   "so_tien": 9573000
+  },
+  {
+   "so_ct": "HP1025",
+   "ngay": "30-10-2026",
+   "nhom": "Văn phòng  phẩm",
+   "loai": "BAN",
+   "so_tien": 4537000
+  },
+  {
+   "so_ct": "HP1026",
+   "ngay": "06-11-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 9194000
+  },
+  {
+   "so_ct": "HP1027",
+   "ngay": "08-11-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 4963000
+  },
+  {
+   "so_ct": "HP1028",
+   "ngay": "12-12-2026",
+   "nhom": "do gia dung",
+   "loai": "BAN",
+   "so_tien": 4571000
+  },
+  {
+   "so_ct": "HP1029",
+   "ngay": "02-11-2026",
+   "nhom": "Văn phòng  phẩm",
+   "loai": "TRA",
+   "so_tien": -919000
+  },
+  {
+   "so_ct": "HP1030",
+   "ngay": "30-10-2026",
+   "nhom": "TPK",
+   "loai": "BAN",
+   "so_tien": 2658000
+  },
+  {
+   "so_ct": "HP1031",
+   "ngay": "08-12-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 2250000
+  },
+  {
+   "so_ct": "HP1032",
+   "ngay": "07-11-2026",
+   "nhom": "thực phẩm khô ",
+   "loai": "BAN",
+   "so_tien": 4999000
+  },
+  {
+   "so_ct": "HP1033",
+   "ngay": "28-11-2026",
+   "nhom": "do gia dung",
+   "loai": "BAN",
+   "so_tien": 7918000
+  },
+  {
+   "so_ct": "HP1034",
+   "ngay": "16-12-2026",
+   "nhom": "VPP",
+   "loai": "HUY",
+   "so_tien": 8824000
+  },
+  {
+   "so_ct": "HP1035",
+   "ngay": "21-10-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 2720000
+  },
+  {
+   "so_ct": "HP1036",
+   "ngay": "28-12-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 9552000
+  },
+  {
+   "so_ct": "HP1037",
+   "ngay": "09-12-2026",
+   "nhom": "ĐGD",
+   "loai": "BAN",
+   "so_tien": 9726000
+  },
+  {
+   "so_ct": "HP1038",
+   "ngay": "26-10-2026",
+   "nhom": "Văn phòng phẩm",
+   "loai": "BAN",
+   "so_tien": 472000
+  },
+  {
+   "so_ct": "HP1039",
+   "ngay": "02-11-2026",
+   "nhom": "VPP",
+   "loai": "HUY",
+   "so_tien": 4535000
+  },
+  {
+   "so_ct": "HP1040",
+   "ngay": "07-10-2026",
+   "nhom": "Văn phòng  phẩm",
+   "loai": "HUY",
+   "so_tien": 9686000
+  },
+  {
+   "so_ct": "HP1041",
+   "ngay": "19-11-2026",
+   "nhom": "Đồ gia dụng",
+   "loai": "BAN",
+   "so_tien": 9488000
+  },
+  {
+   "so_ct": "HP1042",
+   "ngay": "05-11-2026",
+   "nhom": "thực phẩm khô ",
+   "loai": "BAN",
+   "so_tien": 4284000
+  },
+  {
+   "so_ct": "HP1043",
+   "ngay": "29-09-2026",
+   "nhom": "Đồ gia dụng",
+   "loai": "BAN",
+   "so_tien": 6671000
+  },
+  {
+   "so_ct": "HP1044",
+   "ngay": "06-10-2026",
+   "nhom": "Văn phòng  phẩm",
+   "loai": "TRA",
+   "so_tien": -8777000
+  },
+  {
+   "so_ct": "HP1045",
+   "ngay": "26-12-2026",
+   "nhom": "Thực phẩm khô",
+   "loai": "BAN",
+   "so_tien": 5542000
+  }
+ ]
+}

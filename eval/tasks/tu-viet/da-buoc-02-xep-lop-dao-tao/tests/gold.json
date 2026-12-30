@@ -1,0 +1,128 @@
+{
+ "json": {
+  "xep_lop.json": {
+   "lop": {
+    "EX-1": [
+     "NV-201",
+     "NV-205"
+    ],
+    "EX-2": [
+     "NV-202",
+     "NV-208"
+    ],
+    "TT-1": [
+     "NV-206"
+    ],
+    "PL-1": [
+     "NV-209"
+    ]
+   },
+   "tu_choi": {
+    "NV-204": "LOP_HUY",
+    "NV-207": "CHUA_DUYET"
+   }
+  }
+ },
+ "db": [
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-02",
+    "to_addr": "oanh.th@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "EX-1",
+    "Mã lý do": "KHONG"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-11",
+    "to_addr": "huy.bd@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "EX-2",
+    "Mã lý do": "KHONG"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-05",
+    "to_addr": "hoan.sv@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "TU_CHOI",
+    "Mã lý do": "LOP_HUY"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-04",
+    "to_addr": "hien.nt@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "EX-1",
+    "Mã lý do": "KHONG"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-10",
+    "to_addr": "vuong.dq@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "TT-1",
+    "Mã lý do": "KHONG"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-06",
+    "to_addr": "ha.nt@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "TU_CHOI",
+    "Mã lý do": "CHUA_DUYET"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-07",
+    "to_addr": "anh.kd@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "EX-2",
+    "Mã lý do": "KHONG"
+   }
+  },
+  {
+   "bang": "outbox",
+   "op": "insert",
+   "dong": {
+    "in_reply_to": "T-09",
+    "to_addr": "kim.tm@vinhphu-corp.vn"
+   },
+   "than_thu": {
+    "Kết quả": "PL-1",
+    "Mã lý do": "KHONG"
+   }
+  }
+ ],
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": true
+}

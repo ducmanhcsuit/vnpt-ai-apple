@@ -77,7 +77,7 @@ Chưa có model và bộ đề, nên tập trung làm những phần **không ph
 | Đọc kỹ tài liệu kỹ thuật, CLI `btc`, giao diện Harness ↔ Environment | Ghi chú "luật chơi kỹ thuật" 1 trang, cập nhật lại các mục **[GIẢ ĐỊNH]** |
 | **Khảo sát 3 model** bằng bộ probe cố định: context window, function calling, JSON output, vision, tiếng Việt, độ trễ, rate limit, độ ổn định ở temperature 0 | Bảng năng lực model → quyết định định tuyến model |
 | Phân loại 100 task public theo nhóm, độ khó, loại output | Bảng phân loại (dùng cho phân tích lỗi) |
-| Chia 100 task: **70 task phát triển / 30 task hold-out** (giữ cố định, ít khi nhìn vào) | Danh sách split |
+| Cả 100 task public là task phát triển; đo tổng quát hoá bằng task đội tự viết có bộ chấm (từ 29/12, QD-023; trước đó chia 70/30) | `eval/split.json`, `eval/tasks/tu-viet/` |
 | Chạy baseline toàn bộ 100 task cục bộ, nộp **lượt đầu tiên** lên leaderboard | Điểm baseline + đối chiếu điểm local với leaderboard |
 
 **Mốc 23/12:** chạy hết 100 task không crash, có điểm leaderboard đầu tiên.
@@ -88,11 +88,11 @@ Mỗi ngày lặp một chu trình:
 
 ```mermaid
 flowchart LR
-    A["Chạy eval<br/>70 task dev"] --> B["Gán nhãn lỗi<br/>từng task fail"]
+    A["Chạy eval<br/>dev + tu-viet + bien-the"] --> B["Gán nhãn lỗi<br/>từng task fail"]
     B --> C["Chọn 2–3 nhóm lỗi<br/>ảnh hưởng nhiều nhất"]
     C --> D["Sửa harness / tool / prompt<br/>(chỉ sửa tổng quát)"]
-    D --> E["Chạy lại dev + hold-out"]
-    E -->|Không tụt hold-out| F["Merge + nộp leaderboard"]
+    D --> E["Chạy lại tu-viet + bien-the"]
+    E -->|Không tụt| F["Merge + nộp leaderboard"]
     E -->|Tụt| D
 ```
 
@@ -111,7 +111,7 @@ Bảng phân loại lỗi dùng thống nhất:
 | E9 | Hiểu sai nội dung ảnh / PDF / GUI | Đổi model vision, OCR dự phòng, cắt vùng ảnh |
 | E10 | Đọc đúng dữ liệu nhưng tính hoặc lọc sai (script lỗi, cộng trừ nhầm dòng) | Tính bằng script, in từng dòng được tính và bị loại, kiểm giá trị rỗng |
 
-**Mốc 27/12:** đã xử lý các nhóm lỗi lớn nhất; điểm hold-out tăng ổn định so với baseline.
+**Mốc 27/12:** đã xử lý các nhóm lỗi lớn nhất; điểm tăng ổn định so với baseline.
 
 #### Giai đoạn 3 – Stability và tổng quát hóa (28/12 – 29/12)
 
@@ -127,7 +127,7 @@ Bảng phân loại lỗi dùng thống nhất:
 
 #### Giai đoạn 4 – Tối ưu token và đóng băng (30/12)
 
-- Chỉ áp dụng tối ưu **không làm giảm accuracy trên hold-out**: rút gọn observation (cắt output shell dài, dùng accessibility tree thay screenshot khi đủ), nén lịch sử cũ, dùng model nhỏ/rẻ cho bước đơn giản.
+- Chỉ áp dụng tối ưu **không làm giảm accuracy trên `tu-viet` và `bien-the`**: rút gọn observation (cắt output shell dài, dùng accessibility tree thay screenshot khi đủ), nén lịch sử cũ, dùng model nhỏ/rẻ cho bước đơn giản.
 - 30/12 chiều: **đóng băng tính năng**. Sau mốc này chỉ sửa lỗi crash.
 - Bắt đầu viết Technical Report (≤5 trang) — **phải xong trước khi nộp ngày 31/12**, vì `bao_cao_ky_thuat.pdf` là thành phần bắt buộc của `code.zip` ([luật chơi](luat-choi-ky-thuat.md)).
 
@@ -216,7 +216,7 @@ flowchart TD
 | Model VNPT không hỗ trợ function calling chuẩn | Trung bình | Định dạng hành động dạng text/code block + parser chịu lỗi |
 | Không có model vision hoặc vision yếu | Trung bình | OCR (Tesseract có tiếng Việt), trích văn bản PDF trực tiếp, ưu tiên DOM thay ảnh |
 | Rate limit thấp làm eval chậm | Cao | Cache phản hồi khi debug, eval trên tập con 30 task đại diện, chạy đêm |
-| Overfit bộ public | Cao | Hold-out cố định, bộ biến thể tự viết, cấm logic riêng cho task |
+| Overfit bộ public | Cao | 20 task tổng hợp và bộ biến thể tự viết, có bộ chấm, cấm logic riêng cho task |
 | Lỗi đóng gói Docker phút chót | Trung bình | Build image trong CI từ ngày đầu, nộp thử sớm, nộp bản an toàn trước 12:00 ngày 31/12 |
 | Thiếu thư viện do internet bị giới hạn | Trung bình | Cài sẵn mọi thứ trong image, kiểm thử với mạng bị chặn |
 | Thông tin thể lệ chưa thống nhất (ngày chung kết 30/12 hay 07/01) | Đã biết | Hỏi BTC; lập kế hoạch theo 07/01 |

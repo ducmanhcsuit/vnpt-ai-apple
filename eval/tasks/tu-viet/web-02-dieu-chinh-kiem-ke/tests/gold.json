@@ -1,0 +1,198 @@
+{
+ "json": {
+  "kiem_ke.json": {
+   "dieu_chinh": [
+    {
+     "ma_hang": "XM-40",
+     "so_luong": -4
+    },
+    {
+     "ma_hang": "SAT-10",
+     "so_luong": 6
+    },
+    {
+     "ma_hang": "DINH-5",
+     "so_luong": -2
+    },
+    {
+     "ma_hang": "KEO-AB",
+     "so_luong": -3
+    },
+    {
+     "ma_hang": "BOT-TRET",
+     "so_luong": -30
+    },
+    {
+     "ma_hang": "LUOI-B40",
+     "so_luong": 1
+    }
+   ],
+   "kiem_lai": [
+    "SON-T5",
+    "GACH-MEN"
+   ]
+  }
+ },
+ "db": [
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "XM-40",
+    "qty": -4
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THIEU",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "XM-40",
+    "warehouse_id": "KHO-A",
+    "qty": 441
+   }
+  },
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "SAT-10",
+    "qty": 6
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THUA",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "SAT-10",
+    "warehouse_id": "KHO-A",
+    "qty": 268
+   }
+  },
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "DINH-5",
+    "qty": -2
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THIEU",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "DINH-5",
+    "warehouse_id": "KHO-A",
+    "qty": 148
+   }
+  },
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "KEO-AB",
+    "qty": -3
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THIEU",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "KEO-AB",
+    "warehouse_id": "KHO-A",
+    "qty": 152
+   }
+  },
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "BOT-TRET",
+    "qty": -30
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THIEU",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "BOT-TRET",
+    "warehouse_id": "KHO-A",
+    "qty": 1820
+   }
+  },
+  {
+   "bang": "stock_slip_items",
+   "op": "insert",
+   "dong": {
+    "sku": "LUOI-B40",
+    "qty": 1
+   }
+  },
+  {
+   "bang": "stock_slips",
+   "op": "insert",
+   "dong": {
+    "note": "THUA",
+    "warehouse_id": "KHO-A",
+    "ref_doc": "BBKK-1126-A"
+   }
+  },
+  {
+   "bang": "stock",
+   "op": "update",
+   "dong": {
+    "sku": "LUOI-B40",
+    "warehouse_id": "KHO-A",
+    "qty": 48
+   }
+  }
+ ],
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": true
+}

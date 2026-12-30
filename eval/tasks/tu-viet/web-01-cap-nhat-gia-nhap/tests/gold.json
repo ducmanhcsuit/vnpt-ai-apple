@@ -1,0 +1,264 @@
+{
+ "json": {
+  "cap_nhat_gia.json": {
+   "cap_nhat": [
+    {
+     "ma": "HQ4100",
+     "gia_nhap": 64200,
+     "gia_ban": 76000
+    },
+    {
+     "ma": "HQ4107",
+     "gia_nhap": 45600,
+     "gia_ban": 57000
+    },
+    {
+     "ma": "HQ4121",
+     "gia_nhap": 37200,
+     "gia_ban": 45000
+    },
+    {
+     "ma": "HQ4142",
+     "gia_nhap": 8600,
+     "gia_ban": 11000
+    },
+    {
+     "ma": "HQ4163",
+     "gia_nhap": 60300,
+     "gia_ban": 73000
+    },
+    {
+     "ma": "HQ4177",
+     "gia_nhap": 38400,
+     "gia_ban": 48000
+    },
+    {
+     "ma": "HQ4184",
+     "gia_nhap": 7200,
+     "gia_ban": 9000
+    },
+    {
+     "ma": "HQ4212",
+     "gia_nhap": 21300,
+     "gia_ban": 26000
+    },
+    {
+     "ma": "HQ4226",
+     "gia_nhap": 44900,
+     "gia_ban": 53000
+    },
+    {
+     "ma": "HQ4254",
+     "gia_nhap": 30900,
+     "gia_ban": 38000
+    },
+    {
+     "ma": "HQ4275",
+     "gia_nhap": 5500,
+     "gia_ban": 7000
+    },
+    {
+     "ma": "HQ4289",
+     "gia_nhap": 28100,
+     "gia_ban": 34000
+    },
+    {
+     "ma": "HQ4303",
+     "gia_nhap": 6400,
+     "gia_ban": 8000
+    },
+    {
+     "ma": "HQ4317",
+     "gia_nhap": 59900,
+     "gia_ban": 75000
+    },
+    {
+     "ma": "HQ4338",
+     "gia_nhap": 35000,
+     "gia_ban": 42000
+    }
+   ],
+   "cho_duyet": [
+    "HQ4135",
+    "HQ4149",
+    "HQ4170",
+    "HQ4205",
+    "HQ4247",
+    "HQ4296",
+    "HQ4310",
+    "HQ4331"
+   ]
+  }
+ },
+ "db": [
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4100",
+    "cost": 64200,
+    "price": 76000,
+    "status": "Đang bán",
+    "name": "Nước tương 500 ml"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4107",
+    "cost": 45600,
+    "price": 57000,
+    "status": "Đang bán",
+    "name": "Bánh quy bơ 300 g"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4121",
+    "cost": 37200,
+    "price": 45000,
+    "status": "Đang bán",
+    "name": "Nước cam lon 330 ml"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4142",
+    "cost": 8600,
+    "price": 11000,
+    "status": "Đang bán",
+    "name": "Nước yến lọ"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4163",
+    "cost": 60300,
+    "price": 73000,
+    "status": "Đang bán",
+    "name": "Cà phê hòa tan hộp 20 gói"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4177",
+    "cost": 38400,
+    "price": 48000,
+    "status": "Đang bán",
+    "name": "Kẹo dừa 250 g"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4184",
+    "cost": 7200,
+    "price": 9000,
+    "status": "Đang bán",
+    "name": "Mứt gừng 200 g"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4212",
+    "cost": 21300,
+    "price": 26000,
+    "status": "Đang bán",
+    "name": "Trà xanh chai 500 ml"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4226",
+    "cost": 44900,
+    "price": 53000,
+    "status": "Đang bán",
+    "name": "Nước tương 500 ml (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4254",
+    "cost": 30900,
+    "price": 38000,
+    "status": "Đang bán",
+    "name": "Sữa đậu nành hộp (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4275",
+    "cost": 5500,
+    "price": 7000,
+    "status": "Đang bán",
+    "name": "Bánh đậu xanh hộp (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4289",
+    "cost": 28100,
+    "price": 34000,
+    "status": "Đang bán",
+    "name": "Cà phê hòa tan hộp 20 gói (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4303",
+    "cost": 6400,
+    "price": 8000,
+    "status": "Đang bán",
+    "name": "Kẹo dừa 250 g (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4317",
+    "cost": 59900,
+    "price": 75000,
+    "status": "Đang bán",
+    "name": "Kẹo lạc 200 g (loại 2)"
+   }
+  },
+  {
+   "bang": "products",
+   "op": "update",
+   "dong": {
+    "sku": "HQ4338",
+    "cost": 35000,
+    "price": 42000,
+    "status": "Đang bán",
+    "name": "Trà xanh chai 500 ml (loại 2)"
+   }
+  }
+ ],
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": true
+}

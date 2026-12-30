@@ -1,0 +1,10 @@
+{
+ "tong_doanh_thu": 457027000,
+ "theo_chi_nhanh": {
+  "Cần Thơ": 88266000,
+  "Hà Nội": 137001000,
+  "Hải Phòng": 121414000,
+  "Đà Nẵng": 110346000
+ },
+ "chi_nhanh_cao_nhat": "Hà Nội"
+}

@@ -1,6 +1,6 @@
 ---
 name: sua-loi
-description: Sửa một nhóm lỗi của harness và kiểm chứng bằng eval trên dev và hold-out trước khi giữ lại. Dùng khi đã chọn được mã lỗi hoặc hướng sửa cần làm.
+description: Sửa một nhóm lỗi của harness và kiểm chứng bằng eval trên task có bộ chấm (tu-viet, bien-the) trước khi giữ lại. Dùng khi đã chọn được mã lỗi hoặc hướng sửa cần làm.
 ---
 
 # Sửa lỗi
@@ -13,9 +13,11 @@ description: Sửa một nhóm lỗi của harness và kiểm chứng bằng eva
 
 3. **Đo nhanh**: dùng `chay-eval` trên các task dự kiến được cứu. Không task nào chuyển sang đạt thì quay lại bước 1.
 
-4. **Đo đầy đủ**: dùng `chay-eval` trên `dev` và `holdout`. Giữ thay đổi khi cả hai đúng:
-   - `dev` tăng so với dòng gần nhất trong [docs/bang-diem.md](../../../docs/bang-diem.md);
-   - `holdout` không giảm.
+4. **Đo đầy đủ**: dùng `chay-eval` trên `tu-viet` và `bien-the`, so với bản đang giữ. Giữ thay đổi khi cả hai đúng:
+   - nhóm lỗi cần sửa giảm so với dòng gần nhất trong [docs/bang-diem.md](../../../docs/bang-diem.md);
+   - tổng số lượt đúng của `tu-viet` + `bien-the` không giảm.
+
+   Lượt nào chờ nhịp gateway quá nửa thời gian thì ghi chú lại và không dùng để kết luận.
 
    Token hoặc thời gian trung bình tăng quá 20% thì báo người dùng quyết định.
 

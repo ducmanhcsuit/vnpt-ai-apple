@@ -27,6 +27,3 @@ worktrees/
 
 # Bản sao repo để chuyển máy
 *.bundle
-
-# Trang xem trạng thái, sinh lại sau mỗi lượt chạy
-docs/trang-thai-100-bai.html

@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 2. **Báo cáo cho người dùng**, đúng năm mục, mỗi mục tối đa 3 dòng:
    1. Giai đoạn hiện tại và số ngày tới mốc gần nhất.
-   2. Điểm mới nhất: `dev`, `holdout`, 3/3, leaderboard; tăng hay giảm so với hôm trước.
+   2. Điểm mới nhất: `tu-viet`, `bien-the`, `dev`, 3/3, leaderboard; tăng hay giảm so với hôm trước.
    3. Ba nhóm mã lỗi nhiều task nhất (mã, số task, một câu mô tả).
    4. Lượt nộp còn lại hôm nay.
    5. Tối đa 3 việc ưu tiên cho hôm nay, mỗi việc có người (theo vai) và điều kiện "xong khi". Việc đang `cho` thì nêu cái gì đang chặn.

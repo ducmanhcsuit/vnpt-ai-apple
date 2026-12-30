@@ -1,0 +1,84 @@
+{
+ "van_ban": {
+  "/app/cau_hinh/ung_dung.ini": "; Cấu hình ứng dụng đặt lịch khám - máy chủ chính\n[may_chu]\ndia_chi = 0.0.0.0\ncong = 8080\n; thời gian chờ tính bằng mili giây\nthoi_gian_cho = 25000\nso_tien_trinh = 4\n\n[co_so_du_lieu]\nmay = db-01.noi-bo\ncong = 5432\nket_noi_toi_da = 70   ; không vượt quá 80\nthoi_gian_cho = 5000\n\n[phien]\n; thời hạn phiên tính bằng phút\nthoi_han = 90\n",
+  "/app/cau_hinh/.env.van_hanh": "# Biến môi trường vận hành\nMUC_NHAT_KY=INFO\nMAY_NHAT_KY=\"log-02.noi-bo:9200\"\n# giữ nhật ký (ngày)\nGIU_NHAT_KY=56\nBAT_THU_NHAC=true\nGIO_GUI_NHAC=06:45\n#GIO_GUI_NHAC=06:00\n",
+  "/app/cau_hinh/cong.yaml": "# Cổng vào\ntuyen:\n  - ten: dat-lich\n    dich: http://dat-lich:8080\n    gioi_han: 120   # yêu cầu mỗi phút\n    thoi_gian_cho: 10s\n  - ten: ket-qua\n    dich: http://ket-qua:8080\n    gioi_han: 180\n    thoi_gian_cho: 20s\n  - ten: thanh-toan\n    dich: http://thanh-toan:8080\n    gioi_han: 60\n    thoi_gian_cho: 20s\nbao_mat:\n  chi_https: true\n  tuoi_hsts: 15552000\n"
+ },
+ "cay": {
+  "/app/cau_hinh": {
+   "ung_dung.ini": "7438e2e395b06d02c8e4f7527096902d7c4d48609438f446dd6a20ab9525f9e8",
+   ".env.van_hanh": "6adc807935b3fa0e1f79b9f7b3d8682500e008536d8e32ac727c9a6aa49ad43a",
+   "cong.yaml": "4e4f7ae1a971a71bab3f0150ca52344e20a4ed0529810e3ddd662070dd8658e3"
+  }
+ },
+ "csv": {
+  "thay_doi.csv": {
+   "cot": [
+    "tep",
+    "khoa",
+    "gia_tri_cu",
+    "gia_tri_moi"
+   ],
+   "dong": [
+    [
+     "ung_dung.ini",
+     "may_chu.thoi_gian_cho",
+     "15000",
+     "25000"
+    ],
+    [
+     "ung_dung.ini",
+     "co_so_du_lieu.ket_noi_toi_da",
+     "40",
+     "70"
+    ],
+    [
+     "ung_dung.ini",
+     "phien.thoi_han",
+     "30",
+     "90"
+    ],
+    [
+     ".env.van_hanh",
+     "GIU_NHAT_KY",
+     "14",
+     "56"
+    ],
+    [
+     ".env.van_hanh",
+     "GIO_GUI_NHAC",
+     "07:30",
+     "06:45"
+    ],
+    [
+     ".env.van_hanh",
+     "MAY_NHAT_KY",
+     "log-01.noi-bo:9200",
+     "log-02.noi-bo:9200"
+    ],
+    [
+     "cong.yaml",
+     "tuyen.ket-qua.gioi_han",
+     "60",
+     "180"
+    ],
+    [
+     "cong.yaml",
+     "bao_mat.chi_https",
+     "false",
+     "true"
+    ],
+    [
+     "cong.yaml",
+     "bao_mat.tuoi_hsts",
+     "0",
+     "15552000"
+    ]
+   ]
+  }
+ },
+ "nguyen_ven": [
+  "files"
+ ],
+ "co_db": false
+}

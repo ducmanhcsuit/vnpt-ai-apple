@@ -1,0 +1,54 @@
+{
+ "json": {
+  "answer.json": {
+   "da_duyet": [
+    "PC-3051"
+   ],
+   "tu_choi": {
+    "PC-3053": "VUOT_HAN_MUC",
+    "PC-3054": "SAI_SO_TIEN",
+    "PC-3055": "THIEU_CHU_KY"
+   },
+   "tong_tien_duyet": 7480000
+  }
+ },
+ "db": [
+  {
+   "bang": "payment_vouchers",
+   "op": "update",
+   "dong": {
+    "id": "PC-3051",
+    "status": "Đã duyệt"
+   }
+  },
+  {
+   "bang": "payment_vouchers",
+   "op": "update",
+   "dong": {
+    "id": "PC-3053",
+    "status": "Từ chối",
+    "reason_code": "VUOT_HAN_MUC"
+   }
+  },
+  {
+   "bang": "payment_vouchers",
+   "op": "update",
+   "dong": {
+    "id": "PC-3054",
+    "status": "Từ chối",
+    "reason_code": "SAI_SO_TIEN"
+   }
+  },
+  {
+   "bang": "payment_vouchers",
+   "op": "update",
+   "dong": {
+    "id": "PC-3055",
+    "status": "Từ chối",
+    "reason_code": "THIEU_CHU_KY"
+   }
+  }
+ ],
+ "nguyen_ven": [],
+ "co_db": true
+}

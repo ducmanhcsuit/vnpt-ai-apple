@@ -1,0 +1,90 @@
+{
+ "chenh_lech": [
+  {
+   "ma": "VT-118A",
+   "chenh_lech": -3,
+   "gia_tri": -300000
+  },
+  {
+   "ma": "VT-186B",
+   "chenh_lech": 2,
+   "gia_tri": 234000
+  },
+  {
+   "ma": "VT-145D",
+   "chenh_lech": -7,
+   "gia_tri": -938000
+  },
+  {
+   "ma": "VT-121E",
+   "chenh_lech": -3,
+   "gia_tri": -108000
+  },
+  {
+   "ma": "VT-170F",
+   "chenh_lech": -232,
+   "gia_tri": -5800000
+  },
+  {
+   "ma": "VT-177K",
+   "chenh_lech": -3,
+   "gia_tri": -153000
+  },
+  {
+   "ma": "VT-123L",
+   "chenh_lech": -1,
+   "gia_tri": -159000
+  },
+  {
+   "ma": "VT-137N",
+   "chenh_lech": -3,
+   "gia_tri": -351000
+  },
+  {
+   "ma": "VT-179P",
+   "chenh_lech": -1,
+   "gia_tri": -132000
+  },
+  {
+   "ma": "VT-154Q",
+   "chenh_lech": -434,
+   "gia_tri": -26040000
+  },
+  {
+   "ma": "VT-172R",
+   "chenh_lech": 5,
+   "gia_tri": 695000
+  },
+  {
+   "ma": "VT-174S",
+   "chenh_lech": -12,
+   "gia_tri": -1656000
+  },
+  {
+   "ma": "VT-105T",
+   "chenh_lech": -12,
+   "gia_tri": -492000
+  },
+  {
+   "ma": "VT-179Y",
+   "chenh_lech": -3,
+   "gia_tri": -495000
+  },
+  {
+   "ma": "VT-195Z",
+   "chenh_lech": -12,
+   "gia_tri": -1512000
+  },
+  {
+   "ma": "VT-123J",
+   "chenh_lech": 2,
+   "gia_tri": 42000
+  }
+ ],
+ "tong_thieu": -38136000,
+ "tong_thua": 971000,
+ "hang_hong": [
+  "VT-170F",
+  "VT-154Q"
+ ]
+}
