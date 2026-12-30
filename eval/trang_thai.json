@@ -1,0 +1,18 @@
+{
+ "d3.phan-tich-nhat-ky.s0100": {"dung": ["Xz3DqfQ"], "loi": "Tính hoặc lọc nhật ký sai", "ghi": "Bản 0.3.19 cho ra đúng."},
+ "d3.ra-soat-du-lieu-ca-nhan.s0106": {"dung": ["jAxNNER"], "loi": "Bỏ sót tệp vì hết giờ", "ghi": "Bản 0.3.19 cho ra đúng."},
+ "d3.ra-soat-du-lieu-ca-nhan.s0100": {"dung": ["R2T5Gw6"], "loi": "Đọc sót tệp ảnh", "ghi": "Bài dài, có lượt hết giờ khi còn 6 tệp ảnh."},
+ "d4.trich-cong-van.s0101": {"dung": ["VZfkQLw"], "loi": "Đọc nhầm chữ trong ảnh", "ghi": "Đúng 3 trên 3 lượt từ bản 0.3.19."},
+ "d4.hoa-don-viet-tay.s0100": {"dung": ["gTxvSio"], "loi": "Đọc nhầm chữ số viết tay", "ghi": "Bản 0.3.21 che chữ số trong bản chép ảnh nên hết đọc nhầm."},
+ "d5.tra-cuu-bao-hanh.s0101": {"dung": ["odPi8FT"], "loi": "Hết giờ khi chưa đủ mục", "ghi": "Đúng nhưng sát giờ."},
+ "d5.don-hang-b2b.s0101": {"dung": ["TRfyRs5"], "loi": "Đặt 23 LOA-MS, đúng là 25", "ghi": "Bốn batch ra cùng một số sai. Từ 0.3.20 số đã đúng, còn hỏng ở khâu thư trả lời hoặc hết giờ."},
+ "d5.cap-nhat-thong-tin-khach.s0102": {"dung": ["weMApMZ"], "loi": "Gửi thư nhầm địa chỉ", "ghi": "Model đọc admin@minhthanh.vn thành admin@minhanh.vn. Lỗi mới tìm ra ngày 30/12."},
+ "d6.hoan-tien.s0105": {"dung": ["dG4cnao"], "loi": "Dừng sớm, chưa ghi gì", "ghi": "Bản 0.3.19 cho ra đúng."},
+ "d6.han-muc-cong-no.s0100": {"dung": ["VKoMskZ"], "loi": "Hết giờ khi mới duyệt một phần đơn", "ghi": "Đúng ở 0.3.21 nhưng sát giờ."},
+ "d6.han-muc-cong-no.s0113": {"dung": ["4Z44q3q:phần mềm", "EgCTHmP:answer.json"], "loi": "Chưa duyệt đơn trên phần mềm", "ghi": "Bản 0.3.21 duyệt đúng cả 3 đơn nhưng answer.json ghi nhầm DH-41910, đúng là DH-44190."},
+ "d4.tong-theo-cua-hang.s0104": {"on": true, "ghi": "Các batch chỉ khác thứ tự dòng."},
+ "d2.bang-cong-luong.s0100": {"on": true, "ghi": "Các batch chỉ khác tên sheet."},
+ "d2.bang-cong-luong.s0101": {"on": true, "ghi": "Các batch chỉ khác tên sheet."},
+ "d4.xem-bao-cao.s0100": {"on": true, "ghi": "Các batch chỉ khác dấu phẩy hay dấu chấm thập phân, đề nhận cả hai."},
+ "d4.xem-bao-cao.s0101": {"on": true, "ghi": "Các batch chỉ khác dấu phẩy hay dấu chấm thập phân, đề nhận cả hai."}
+}

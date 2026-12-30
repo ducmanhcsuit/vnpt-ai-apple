@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trạng thái 100 bài public</title>
+<style>
+:root{--bg:#fff;--fg:#1c2024;--mo:#5c6670;--vien:#d9dee3;--nen:#f5f7f9;--sai:#b3261e;--sua:#0b6b50;--y:#8a5a00;--on:#46525e;--nhan:#0b5cad}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e9ec;--mo:#9aa5af;--vien:#2d343b;--nen:#1c2126;--sai:#ff8a80;--sua:#6fd6b4;--y:#f0c060;--on:#b4bec8;--nhan:#7ab8ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 80px}h1{font-size:24px;margin:0 0 4px}p{margin:6px 0;max-width:80ch}.mo{color:var(--mo)}
+.loc{position:sticky;top:0;background:var(--bg);padding:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--vien);z-index:2}
+button,select,input{font:inherit;white-space:nowrap;color:inherit;background:var(--nen);border:1px solid var(--vien);border-radius:6px;padding:5px 11px}button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--nhan);outline-offset:1px}
+button[aria-pressed=true]{border-color:var(--nhan);color:var(--nhan);font-weight:600}input[type=search]{flex:1;min-width:170px}
+.cuon{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:1020px;font-size:14px}th{text-align:left;font-weight:600;color:var(--mo);padding:9px 8px;border-bottom:1px solid var(--vien)}
+td{padding:9px 8px;border-bottom:1px solid var(--vien);vertical-align:top}td.b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ten{white-space:nowrap;font-family:Consolas,monospace;font-size:13px}.tt{font-weight:600;white-space:nowrap}.sai{color:var(--sai)}.da-sua{color:var(--sua)}.de-y{color:var(--y)}.on{color:var(--on)}
+.khac{color:var(--sai)}.gan{color:var(--y)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 Consolas,monospace;margin:6px 0;background:var(--nen);padding:8px;border-radius:6px}
+summary{cursor:pointer;color:var(--nhan)}code{font-family:Consolas,monospace;font-size:13px;background:var(--nen);padding:1px 5px;border-radius:4px}
+#bao{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:6px;max-width:92vw;overflow-wrap:anywhere}#bao:empty{display:none}
+</style></head><body><main>
+<h1>Trạng thái 100 bài public</h1>
+<p class="mo" id="luc"></p>
+<p>Bài public không có bộ chấm, nên bảng này so kết quả các lượt chạy với một bản được coi là đúng: b0006, hoặc một lượt khác nếu b0006 đã biết là sai. Các batch giống nhau chưa chắc là đúng: d5.don-hang-b2b.s0101 ra cùng một số sai ở bốn batch.</p>
+<p>Chạy lại: bấm <b>Chép lệnh</b> rồi dán vào PowerShell. Đánh dấu nhiều bài để chép một lệnh chạy lần lượt. Mỗi bài mất khoảng 3 đến 12 phút, chạy bằng key 2.</p>
+<div class="loc" id="loc"></div>
+<div class="cuon"><table><thead><tr><th></th><th>Bài</th><th>Trạng thái</th><th id="cb"></th><th>Lượt chạy sau b0006</th><th>Lỗi và ghi chú</th><th></th></tr></thead><tbody id="than"></tbody></table></div>
+<p class="mo" id="het"></p></main><div id="bao" role="status"></div>
+<script>
+const D=/*DATA*/null, $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+const chon=new Set();let tt="",nhom="",tu="",hen
+document.getElementById("luc").textContent=`Cập nhật ${D.luc}. ✓ là giống bản đúng, ≠ là khác. Số giây in màu vàng khi từ ${D.gan} giây trở lên hoặc lượt không kịp gọi finish; giới hạn là 600 giây.`
+document.getElementById("cb").textContent=D.batch.join(" · ")
+function bao(s){const b=document.getElementById("bao");b.textContent=s;clearTimeout(hen);hen=setTimeout(()=>b.textContent="",5000)}
+async function chep(ds){const s=`& "${D.lenh}" ${ds.join(" ")}`
+ try{await navigator.clipboard.writeText(s)}catch{const a=$("textarea");a.value=s;document.body.append(a);a.select();document.execCommand("copy");a.remove()}
+ bao("Đã chép: "+s)}
+const loc=document.getElementById("loc"),nut=[]
+for(const [k,v] of [["","Tất cả"],...Object.entries(D.ten)]){const n=k?D.rows.filter(r=>r.tt==k).length:D.rows.length,b=$("button","",`${v} ${n}`);b.onclick=()=>{tt=k;ve()};nut.push([k,b]);loc.append(b)}
+const sel=$("select");sel.setAttribute("aria-label","Nhóm bài");sel.append(new Option("Mọi nhóm",""));[...new Set(D.rows.map(r=>r.task.split(".")[0]))].forEach(g=>sel.append(new Option(g,g)));sel.onchange=()=>{nhom=sel.value;ve()}
+const tim=$("input");tim.type="search";tim.placeholder="Tìm tên bài";tim.setAttribute("aria-label","Tìm tên bài");tim.oninput=()=>{tu=tim.value.trim().toLowerCase();ve()}
+const nhieu=$("button");nhieu.onclick=()=>chon.size?chep([...chon]):bao("Chưa đánh dấu bài nào.");loc.append(sel,tim,nhieu)
+function o(b){const s=$("span"),g=b.giay==null||b.giay>=D.gan||!b.finish;s.append($("span",b.dung?"":"khac",b.dung?"✓ ":"≠ "),$("span",g?"gan":"mo",b.giay==null?"?":b.giay));s.title=`${b.job}: ${b.dung?"giống":"khác"} bản đúng, ${b.giay??"?"} giây, ${b.finish?"có":"không"} gọi finish`;return s}
+function ve(){nut.forEach(([k,b])=>b.setAttribute("aria-pressed",k==tt));nhieu.textContent=`Chép lệnh cho ${chon.size} bài đã chọn`
+ const xem=D.rows.filter(r=>(!tt||r.tt==tt)&&(!nhom||r.task.startsWith(nhom+"."))&&r.task.includes(tu)),than=document.getElementById("than");than.replaceChildren()
+ for(const r of xem){const h=$("tr"),c=[1,2,3,4,5,6,7].map(()=>$("td")),k=$("input");k.type="checkbox";k.checked=chon.has(r.task);k.setAttribute("aria-label","Chọn "+r.task);k.onchange=()=>{k.checked?chon.add(r.task):chon.delete(r.task);nhieu.textContent=`Chép lệnh cho ${chon.size} bài đã chọn`}
+  c[0].append(k);c[1].append($("span","ten",r.task));c[2].append($("span","tt "+r.tt,D.ten[r.tt]))
+  c[3].className="b";r.batch.forEach((b,i)=>{if(i)c[3].append(" · ");c[3].append(o(b))})
+  c[4].className="b";r.sau.forEach(b=>{const d=$("div");d.append(o(b),$("span","mo"," "+b.job.replace(/^\d{8}-/,"")));c[4].append(d)})
+  if(r.loi)c[5].append($("div","",r.loi));if(r.ghi)c[5].append($("div","mo",r.ghi))
+  const kh=[...r.batch,...r.sau].filter(b=>b.khac.length);if(kh.length){const d=$("details");d.append($("summary","","Khác ở đâu"));kh.forEach(b=>{d.append($("div","",b.job));d.append($("pre","",b.khac.join("\n")))});c[5].append(d)}
+  const n=$("button","","Chép lệnh");n.onclick=()=>chep([r.task]);c[6].append(n);c.forEach(x=>h.append(x));than.append(h)}
+ document.getElementById("het").textContent=xem.length?`Đang hiện ${xem.length} bài.`:"Không có bài nào khớp bộ lọc."}
+ve()
+</script></body></html>
